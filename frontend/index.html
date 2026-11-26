@@ -71,7 +71,23 @@
                     </button>
                 </form>
 
-                <div style="margin-top: 24px; text-align: center;">
+                <div style="margin-top: 20px; text-align: center;">
+                    <button type="button" id="btn-toggle-server-config" style="background: none; border: none; color: var(--secondary); font-size: 0.8rem; font-weight: 600; cursor: pointer; text-decoration: underline;">
+                        Configure Server URL
+                    </button>
+                </div>
+
+                <div id="auth-server-config" style="display: none; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
+                    <div class="form-group" style="margin-bottom: 10px;">
+                        <label class="form-label" for="auth-server-url-input">Backend Server URL</label>
+                        <input type="url" id="auth-server-url-input" class="form-input" placeholder="https://xxxx.trycloudflare.com" style="font-size: 0.85rem; min-height: 42px;">
+                    </div>
+                    <p style="font-size: 0.72rem; color: var(--text-muted); margin-bottom: 8px;">
+                        Enter the Cloudflare Tunnel URL from <code>npm start</code> or your PC's LAN IP (e.g. <code>http://192.168.1.5:6589</code>).
+                    </p>
+                </div>
+
+                <div style="margin-top: 16px; text-align: center;">
                     <span class="badge badge-success">
                         <span class="badge-dot"></span>
                         <span id="auth-server-status">Server Ready</span>

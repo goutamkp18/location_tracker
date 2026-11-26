@@ -53,7 +53,7 @@
         }
 
         try {
-            const response = await fetch(url, { credentials: "include", credentials: "same-origin", ...options, headers });
+            const response = await fetch(url, { ...options, headers });
             const data = await response.json().catch(() => ({}));
 
             if (response.status === 401 && !endpoint.includes("/api/auth/login")) {
@@ -215,6 +215,18 @@
         const errorBanner = document.getElementById("auth-error-banner");
         const errorText = document.getElementById("auth-error-text");
         const btnLogin = document.getElementById("btn-login");
+        const btnToggleServer = document.getElementById("btn-toggle-server-config");
+        const serverConfigBox = document.getElementById("auth-server-config");
+        const authServerInput = document.getElementById("auth-server-url-input");
+
+        if (authServerInput) {
+            authServerInput.value = state.serverUrl || "";
+        }
+
+        btnToggleServer?.addEventListener("click", () => {
+            const isHidden = serverConfigBox.style.display === "none";
+            serverConfigBox.style.display = isHidden ? "block" : "none";
+        });
 
         btnTogglePassword?.addEventListener("click", () => {
             const isPassword = passwordInput.type === "password";
@@ -229,6 +241,13 @@
 
             const username = document.getElementById("login-username").value.trim();
             const password = passwordInput.value;
+            const customServerUrl = document.getElementById("auth-server-url-input")?.value.trim();
+            if (customServerUrl !== undefined && customServerUrl !== state.serverUrl) {
+                state.serverUrl = customServerUrl;
+                localStorage.setItem("livetracker_server_url", customServerUrl);
+                const settingsInput = document.getElementById("settings-server-url");
+                if (settingsInput) settingsInput.value = customServerUrl;
+            }
 
             try {
                 const res = await apiRequest("/api/auth/login", {
