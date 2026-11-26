@@ -1,0 +1,21 @@
+{
+  "name": "live-location-tracker",
+  "version": "2.0.0",
+  "description": "Real-time Live Location Tracker with decoupled REST API, WebSockets, and modern responsive frontend by Gangadhar",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "nodemon backend/server.js"
+  },
+  "author": "Gangadhar",
+  "license": "ISC",
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "cloudflared": "^0.5.3",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.21.1",
+    "socket.io": "^4.8.1"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "appId": "com.gangadhar.livetracker",
+  "appName": "LiveTracker",
+  "webDir": "frontend",
+  "server": {
+    "cleartext": true,
+    "androidScheme": "https"
+  }
+}

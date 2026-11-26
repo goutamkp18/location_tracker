@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Map - Tracking</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="map-layout">
+    <!-- Map Header Overlay -->
+    <header class="map-header">
+        <div style="display: flex; align-items: center; gap: 14px;">
+            <a href="/" class="btn btn-secondary btn-sm">← Back to Dashboard</a>
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 1.1rem;">📱</span>
+                <span id="target-id-display" style="font-weight: 700; font-size: 1rem; color: #f8fafc;">Connecting...</span>
+            </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span id="live-indicator" class="pulse-badge">
+                <span class="pulse-dot"></span>
+                <span id="status-text">Live Tracking</span>
+            </span>
+            <button id="btn-recenter" class="btn btn-primary btn-sm">🎯 Center Target</button>
+        </div>
+    </header>
+
+    <!-- Map Canvas -->
+    <div id="map"></div>
+
+    <!-- Floating Info Card -->
+    <div class="map-floating-card">
+        <div style="font-size: 0.8rem; font-weight: 600; color: #38bdf8; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em;">
+            Location Coordinates
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+            <div>
+                <span style="font-size: 0.7rem; color: var(--text-muted); display: block;">LATITUDE</span>
+                <span id="display-lat" style="font-family: monospace; font-size: 0.95rem; font-weight: 600;">--</span>
+            </div>
+            <div>
+                <span style="font-size: 0.7rem; color: var(--text-muted); display: block;">LONGITUDE</span>
+                <span id="display-lng" style="font-family: monospace; font-size: 0.95rem; font-weight: 600;">--</span>
+            </div>
+        </div>
+        <div style="font-size: 0.75rem; color: var(--text-secondary); display: flex; justify-content: space-between;">
+            <span>Last Updated:</span>
+            <span id="display-time" style="font-weight: 500; color: #f8fafc;">Waiting for ping...</span>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/socket.io@4.8.1/client-dist/socket.io.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/js/map.js"></script>
+</body>
+</html>

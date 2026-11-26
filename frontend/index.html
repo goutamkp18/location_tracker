@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>LiveTracker</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div id="app-viewport">
+        <!-- 1. Splash Screen -->
+        <div id="splash-screen">
+            <div class="splash-logo-wrap">
+                <div class="radar-ring"></div>
+                <div class="radar-ring"></div>
+                <div class="radar-ring"></div>
+                <div class="splash-icon-box">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
+                        <circle cx="12" cy="10" r="3"></circle>
+                    </svg>
+                </div>
+            </div>
+            <h1 class="splash-title">LiveTracker</h1>
+            <p class="splash-tagline">Stay connected. Share securely.</p>
+        </div>
+
+        <!-- 2. Auth Screen -->
+        <div id="auth-screen" style="display: none;">
+            <div class="auth-card">
+                <div class="auth-header">
+                    <div class="auth-logo">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
+                            <circle cx="12" cy="10" r="3"></circle>
+                        </svg>
+                    </div>
+                    <h2 class="auth-title">Welcome to LiveTracker</h2>
+                    <p class="auth-subtitle">Sign in to manage authorized location sessions</p>
+                </div>
+
+                <div id="auth-error-banner" class="badge badge-error" style="display: none; width: 100%; margin-bottom: 16px; padding: 10px; border-radius: 8px;">
+                    <span id="auth-error-text">Authentication failed</span>
+                </div>
+
+                <form id="auth-form">
+                    <div class="form-group">
+                        <label class="form-label" for="login-username">Username</label>
+                        <input type="text" id="login-username" class="form-input" placeholder="admin" required autocomplete="username">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="login-password">Password</label>
+                        <div style="position: relative;">
+                            <input type="password" id="login-password" class="form-input" placeholder="••••••••" required autocomplete="current-password" style="padding-right: 44px;">
+                            <button type="button" id="btn-toggle-password" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; display: flex;">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="btn-login" class="btn btn-primary" style="width: 100%; margin-top: 8px;">
+                        <span id="btn-login-text">Sign In</span>
+                    </button>
+                </form>
+
+                <div style="margin-top: 24px; text-align: center;">
+                    <span class="badge badge-success">
+                        <span class="badge-dot"></span>
+                        <span id="auth-server-status">Server Ready</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Tab: Home Dashboard -->
+        <section id="tab-home" class="tab-content active">
+            <div class="top-bar">
+                <div class="top-bar-left">
+                    <div class="top-bar-icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
+                            <circle cx="12" cy="10" r="3"></circle>
+                        </svg>
+                    </div>
+                    <div class="top-bar-title">
+                        <h1 id="home-welcome-name">LiveTracker</h1>
+                        <p>Real-time Location Network</p>
+                    </div>
+                </div>
+                <div>
+                    <span class="badge badge-success">
+                        <span class="badge-dot"></span>
+                        <span id="home-server-badge">Connected</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Active Sharing Status Banner on Current Device -->
+            <div id="home-active-sharing-card" class="card" style="display: none; border-color: rgba(16, 185, 129, 0.4); background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(6, 78, 59, 0.15));">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <span class="badge badge-success">
+                        <span class="badge-dot"></span> Active Sharing Session
+                    </span>
+                    <button id="btn-home-stop-sharing" class="btn btn-danger btn-sm">Stop Sharing</button>
+                </div>
+                <p style="font-size: 0.85rem; color: var(--text-primary); font-weight: 600;">
+                    Your device is actively sharing location
+                </p>
+                <p id="home-sharing-details" style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px;">
+                    Session Active
+                </p>
+            </div>
+
+            <!-- Quick Stats -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;">
+                <div class="card" style="margin-bottom: 0; padding: 16px;">
+                    <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Active Devices</div>
+                    <div id="stat-active-count" style="font-size: 1.8rem; font-weight: 800; color: var(--primary-light); margin-top: 4px;">0</div>
+                </div>
+                <div class="card" style="margin-bottom: 0; padding: 16px;">
+                    <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Network Status</div>
+                    <div id="stat-network-mode" style="font-size: 0.95rem; font-weight: 700; color: var(--success); margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Online</div>
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="card">
+                <div class="card-title">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                    Quick Actions
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px;">
+                    <button id="action-start-sharing" class="btn btn-primary" style="font-size: 0.85rem;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>
+                        Share Location
+                    </button>
+                    <button id="action-view-map" class="btn btn-secondary" style="font-size: 0.85rem;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" y1="3" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="21"></line></svg>
+                        Open Map
+                    </button>
+                </div>
+            </div>
+
+            <!-- Connected Authorized Devices -->
+            <div style="display: flex; justify-content: space-between; align-items: center; margin: 20px 0 12px 0;">
+                <h2 style="font-size: 1.1rem; font-weight: 700;">Authorized Devices</h2>
+                <button id="btn-refresh-home" class="btn btn-secondary btn-sm" style="min-height: 34px;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path><path d="M16 21h5v-5"></path></svg>
+                    Refresh
+                </button>
+            </div>
+
+            <div id="home-device-list">
+                <!-- Populated via JavaScript -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="home-empty-state" class="card" style="text-align: center; padding: 40px 20px;">
+                <div style="width: 56px; height: 56px; border-radius: 50%; background: var(--bg-surface-elevated); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 16px; color: var(--text-muted);">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                </div>
+                <h3 style="font-size: 1rem; font-weight: 700;">No Connected Devices</h3>
+                <p style="font-size: 0.8rem; color: var(--text-secondary); max-width: 320px; margin: 6px auto 16px auto;">
+                    Tap "Share Location" below to start an authorized sharing session on this device or connect a companion device.
+                </p>
+                <button id="btn-empty-start-share" class="btn btn-primary btn-sm">Start Sharing Location</button>
+            </div>
+        </section>
+
+        <!-- 4. Tab: Fullscreen Live Map -->
+        <section id="tab-map" class="tab-content">
+            <!-- Floating Top Navigation -->
+            <div class="map-floating-top">
+                <div style="display: flex; gap: 8px; align-items: center; background: var(--nav-bg); backdrop-filter: var(--glass-blur); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 14px;">
+                    <span class="badge-dot" style="background: var(--success); width: 8px; height: 8px;"></span>
+                    <span id="map-active-device-name" style="font-size: 0.85rem; font-weight: 700;">All Devices</span>
+                </div>
+                <div style="display: flex; gap: 6px;">
+                    <button id="btn-map-recenter" class="btn btn-secondary btn-sm" title="Center on target" style="background: var(--nav-bg); backdrop-filter: var(--glass-blur);">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="22" y1="12" x2="18" y2="12"></line><line x1="6" y1="12" x2="2" y2="12"></line><line x1="12" y1="6" x2="12" y2="2"></line><line x1="12" y1="22" x2="12" y2="18"></line></svg>
+                    </button>
+                    <button id="btn-map-follow" class="btn btn-secondary btn-sm" title="Auto follow" style="background: var(--nav-bg); backdrop-filter: var(--glass-blur);">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Leaflet Container -->
+            <div id="map-container"></div>
+
+            <!-- Floating Bottom Sheet Details -->
+            <div id="map-bottom-sheet" class="map-floating-bottom-sheet">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <div>
+                        <h3 id="sheet-device-name" style="font-size: 1rem; font-weight: 700;">Select Device</h3>
+                        <span id="sheet-device-status" class="badge badge-success" style="margin-top: 4px;">
+                            <span class="badge-dot"></span> Live
+                        </span>
+                    </div>
+                    <span id="sheet-last-seen" style="font-size: 0.75rem; color: var(--text-muted);">--</span>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; background: var(--bg-surface-elevated); padding: 10px; border-radius: var(--radius-sm);">
+                    <div>
+                        <span style="font-size: 0.68rem; color: var(--text-muted); font-weight: 600; display: block;">LATITUDE</span>
+                        <span id="sheet-lat" style="font-family: monospace; font-size: 0.9rem; font-weight: 700;">--</span>
+                    </div>
+                    <div>
+                        <span style="font-size: 0.68rem; color: var(--text-muted); font-weight: 600; display: block;">LONGITUDE</span>
+                        <span id="sheet-lng" style="font-family: monospace; font-size: 0.9rem; font-weight: 700;">--</span>
+                    </div>
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: var(--text-secondary);">
+                    <span>Accuracy: <strong id="sheet-accuracy">--</strong></span>
+                    <span>Speed: <strong id="sheet-speed">--</strong></span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. Tab: Transparent Location Sharing Screen -->
+        <section id="tab-share" class="tab-content">
+            <div class="top-bar">
+                <div class="top-bar-left">
+                    <div class="top-bar-icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>
+                    </div>
+                    <div class="top-bar-title">
+                        <h1>Share My Location</h1>
+                        <p>Transparent & Secure</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Transparency Notice -->
+            <div class="card" style="background: rgba(37, 99, 235, 0.08); border-color: rgba(37, 99, 235, 0.3);">
+                <div style="display: flex; gap: 12px; align-items: flex-start;">
+                    <div style="color: var(--primary-light); margin-top: 2px;">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                    </div>
+                    <div>
+                        <h4 style="font-size: 0.9rem; font-weight: 700;">Transparent Privacy Consent</h4>
+                        <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 4px;">
+                            Your exact GPS location will only be transmitted while this session is active. You can cancel or stop sharing at any second.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sharing Configuration Card -->
+            <div id="share-config-card" class="card">
+                <div class="form-group">
+                    <label class="form-label" for="share-device-name">Device Name / Label</label>
+                    <input type="text" id="share-device-name" class="form-input" placeholder="e.g. Gangadhar's Android Phone" value="Android Phone">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Sharing Duration</label>
+                    <div class="duration-selector">
+                        <div class="duration-chip selected" data-minutes="15">15 Min</div>
+                        <div class="duration-chip" data-minutes="60">1 Hour</div>
+                        <div class="duration-chip" data-minutes="480">8 Hours</div>
+                        <div class="duration-chip" data-minutes="0">Until Stop</div>
+                    </div>
+                </div>
+
+                <button id="btn-start-sharing" class="btn btn-primary" style="width: 100%; margin-top: 8px;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>
+                    Start Sharing Location
+                </button>
+            </div>
+
+            <!-- Active Sharing Session Display (Visible when running) -->
+            <div id="share-active-panel" class="card" style="display: none; border-color: rgba(16, 185, 129, 0.4); text-align: center; padding: 30px 20px;">
+                <div class="splash-logo-wrap" style="margin: 0 auto 16px auto; width: 80px; height: 80px;">
+                    <div class="radar-ring" style="border-color: var(--success);"></div>
+                    <div class="radar-ring" style="border-color: var(--success); animation-delay: 0.8s;"></div>
+                    <div class="splash-icon-box" style="background: var(--success); box-shadow: 0 8px 20px var(--success-glow); width: 50px; height: 50px;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                    </div>
+                </div>
+
+                <span class="badge badge-success" style="margin-bottom: 8px;">
+                    <span class="badge-dot"></span> Transmitting Location
+                </span>
+
+                <h3 id="active-share-device-name" style="font-size: 1.2rem; font-weight: 700;">Android Phone</h3>
+                <p id="active-share-code-label" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 4px;">
+                    Share Code: <strong id="active-share-code" style="color: var(--primary-light); font-family: monospace;">--</strong>
+                </p>
+
+                <div style="background: var(--bg-surface-elevated); padding: 12px; border-radius: var(--radius-md); margin: 20px 0; font-family: monospace; font-size: 0.85rem;">
+                    <div>LAT: <span id="active-share-lat">Waiting for GPS...</span></div>
+                    <div>LNG: <span id="active-share-lng">Waiting for GPS...</span></div>
+                </div>
+
+                <button id="btn-stop-sharing" class="btn btn-danger" style="width: 100%;">
+                    Stop Sharing Location
+                </button>
+            </div>
+        </section>
+
+        <!-- 6. Tab: Devices Screen -->
+        <section id="tab-devices" class="tab-content">
+            <div class="top-bar">
+                <div class="top-bar-left">
+                    <div class="top-bar-icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect><path d="M12 18h.01"></path></svg>
+                    </div>
+                    <div class="top-bar-title">
+                        <h1>Devices</h1>
+                        <p>Authorized Session Manager</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Search and Filter Bar -->
+            <div style="margin-bottom: 16px;">
+                <input type="text" id="device-search-input" class="form-input" placeholder="🔍 Search device name or ID..." style="margin-bottom: 10px;">
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-secondary btn-sm device-filter-btn active" data-filter="all">All</button>
+                    <button class="btn btn-secondary btn-sm device-filter-btn" data-filter="active">Active</button>
+                    <button class="btn btn-secondary btn-sm device-filter-btn" data-filter="expired">Expired</button>
+                </div>
+            </div>
+
+            <!-- Device List Container -->
+            <div id="devices-full-list">
+                <!-- Dynamically populated via JS -->
+            </div>
+        </section>
+
+        <!-- 7. Tab: Settings Screen -->
+        <section id="tab-settings" class="tab-content">
+            <div class="top-bar">
+                <div class="top-bar-left">
+                    <div class="top-bar-icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    </div>
+                    <div class="top-bar-title">
+                        <h1>Settings</h1>
+                        <p>Preferences & Connectivity</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Appearance Section -->
+            <div class="card">
+                <div class="card-title">Appearance</div>
+                <div style="display: flex; gap: 8px; margin-top: 10px;">
+                    <button id="theme-btn-dark" class="btn btn-secondary btn-sm" style="flex: 1;">Dark</button>
+                    <button id="theme-btn-light" class="btn btn-secondary btn-sm" style="flex: 1;">Light</button>
+                    <button id="theme-btn-system" class="btn btn-secondary btn-sm" style="flex: 1;">System</button>
+                </div>
+            </div>
+
+            <!-- Backend Connectivity (Crucial for Android APK) -->
+            <div class="card">
+                <div class="card-title">Backend Connectivity</div>
+                <p style="font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 12px;">
+                    Specify your server IP, domain, or Cloudflare Tunnel URL when running in the Android APK.
+                </p>
+                <div class="form-group">
+                    <label class="form-label" for="settings-server-url">Server API Base URL</label>
+                    <input type="url" id="settings-server-url" class="form-input" placeholder="http://192.168.1.x:6589 or https://..." value="">
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button id="btn-save-server-url" class="btn btn-primary btn-sm" style="flex: 1;">Save URL</button>
+                    <button id="btn-test-server-url" class="btn btn-secondary btn-sm">Test Connection</button>
+                </div>
+            </div>
+
+            <!-- Privacy & Permissions -->
+            <div class="card">
+                <div class="card-title">Location & Privacy</div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <div>
+                        <div style="font-weight: 600; font-size: 0.85rem;">Location Permission</div>
+                        <div id="permission-status-text" style="font-size: 0.75rem; color: var(--text-muted);">Checking...</div>
+                    </div>
+                    <button id="btn-request-permission" class="btn btn-secondary btn-sm">Check</button>
+                </div>
+                <button id="btn-stop-all-sharing" class="btn btn-danger btn-sm" style="width: 100%;">
+                    Revoke All Active Sharing Sessions
+                </button>
+            </div>
+
+            <!-- Account Section -->
+            <div class="card">
+                <div class="card-title">Account</div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <div style="font-weight: 600; font-size: 0.85rem;">Logged In User</div>
+                        <div id="settings-username" style="font-size: 0.75rem; color: var(--text-muted);">admin</div>
+                    </div>
+                    <button id="btn-logout" class="btn btn-danger btn-sm">Sign Out</button>
+                </div>
+            </div>
+
+            <!-- About Section -->
+            <div class="card" style="text-align: center;">
+                <h4 style="font-size: 0.95rem; font-weight: 700;">LiveTracker v2.0</h4>
+                <p style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 4px;">
+                    Architected & Developed by <strong style="color: var(--primary-light);">Gangadhar</strong>
+                </p>
+                <p style="font-size: 0.725rem; color: var(--text-muted); margin-top: 6px;">
+                    Capacitor Android • Node.js • Socket.IO • Leaflet
+                </p>
+            </div>
+        </section>
+
+        <!-- 8. Fixed Bottom Navigation Bar -->
+        <nav id="bottom-nav" class="bottom-nav">
+            <button class="nav-item active" data-tab="tab-home">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                    <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                </svg>
+                <span>Home</span>
+            </button>
+            <button class="nav-item" data-tab="tab-map">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
+                    <line x1="9" y1="3" x2="9" y2="18"></line>
+                    <line x1="15" y1="6" x2="15" y2="21"></line>
+                </svg>
+                <span>Map</span>
+            </button>
+            <button class="nav-item" data-tab="tab-share">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+                    <polyline points="16 6 12 2 8 6"></polyline>
+                    <line x1="12" y1="2" x2="12" y2="15"></line>
+                </svg>
+                <span>Share</span>
+            </button>
+            <button class="nav-item" data-tab="tab-devices">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect>
+                    <path d="M12 18h.01"></path>
+                </svg>
+                <span>Devices</span>
+            </button>
+            <button class="nav-item" data-tab="tab-settings">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+                <span>Settings</span>
+            </button>
+        </nav>
+
+        <!-- Toast Notifications Container -->
+        <div id="toast-container"></div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/socket.io@4.8.1/client-dist/socket.io.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/js/app.js"></script>
+</body>
+</html>

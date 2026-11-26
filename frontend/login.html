@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login - Live Location Tracker</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="auth-wrapper">
+        <div class="auth-card">
+            <div class="brand-icon" style="margin: 0 auto 16px auto; width: 48px; height: 48px; font-size: 24px;">
+                📍
+            </div>
+            <h1 style="font-size: 1.4rem; font-weight: 700; margin-bottom: 6px;">Admin Access</h1>
+            <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 24px;">
+                Live Location Tracker by <strong style="color: #38bdf8;">Gangadhar</strong>
+            </p>
+
+            <div id="login-alert" class="alert alert-danger"></div>
+
+            <form id="login-form">
+                <div class="form-group">
+                    <label class="form-label" for="username">Username</label>
+                    <input type="text" id="username" class="form-input" placeholder="admin" required autocomplete="username">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="password">Password</label>
+                    <input type="password" id="password" class="form-input" placeholder="••••••••" required autocomplete="current-password">
+                </div>
+
+                <button type="submit" id="btn-submit" class="btn btn-primary" style="width: 100%; padding: 12px; margin-top: 8px;">
+                    Sign In
+                </button>
+            </form>
+
+            <div style="margin-top: 24px; font-size: 0.75rem; color: var(--text-muted);">
+                Default credentials: <code>admin</code> / <code>admin</code>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.querySelector("#login-form");
+        const alertBox = document.querySelector("#login-alert");
+        const submitBtn = document.querySelector("#btn-submit");
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            alertBox.style.display = "none";
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Verifying...";
+
+            const username = document.querySelector("#username").value.trim();
+            const password = document.querySelector("#password").value;
+
+            try {
+                const res = await fetch("/api/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    window.location.href = "/";
+                } else {
+                    alertBox.textContent = data.message || "Invalid username or password";
+                    alertBox.style.display = "block";
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = "Sign In";
+                }
+            } catch (err) {
+                alertBox.textContent = "Network error. Please try again.";
+                alertBox.style.display = "block";
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Sign In";
+            }
+        });
+    </script>
+</body>
+</html>

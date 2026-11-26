@@ -1,0 +1,18 @@
+# Node & Dependencies
+node_modules/
+package-lock.json
+npm-debug.log*
+
+# Android & Gradle Build Artifacts
+.gradle/
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+local.properties
+*.hprof
+
+# OS & Temp Files
+.DS_Store
+Thumbs.db
+*.log

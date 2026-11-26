@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">LiveTracker</string>
+    <string name="title_activity_main">LiveTracker</string>
+    <string name="package_name">com.gangadhar.livetracker</string>
+    <string name="custom_url_scheme">com.gangadhar.livetracker</string>
+</resources>
