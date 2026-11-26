@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Location Sharing Consent — LiveTracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #F8FAFC;
+            color: #0F172A;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .consent-card {
+            width: 100%;
+            max-width: 420px;
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 20px;
+            padding: 28px 24px;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+        }
+        .icon-circle {
+            width: 56px;
+            height: 56px;
+            border-radius: 16px;
+            background: #EFF6FF;
+            color: #2563EB;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+        h1 { font-size: 1.3rem; font-weight: 700; margin-bottom: 6px; }
+        .subtitle { font-size: 0.9rem; color: #475569; margin-bottom: 20px; }
+        .info-box {
+            background: #F1F5F9;
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 18px;
+            font-size: 0.85rem;
+            color: #334155;
+        }
+        .info-box div { margin-bottom: 6px; }
+        .info-box div:last-child { margin-bottom: 0; }
+        label { display: block; font-size: 0.82rem; font-weight: 600; color: #334155; margin-bottom: 6px; }
+        input {
+            width: 100%;
+            min-height: 46px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 1px solid #CBD5E1;
+            font-size: 0.95rem;
+            margin-bottom: 16px;
+        }
+        .btn {
+            width: 100%;
+            min-height: 48px;
+            border: none;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .btn-primary { background: #2563EB; color: #FFFFFF; }
+        .btn-danger { background: #EF4444; color: #FFFFFF; margin-top: 12px; }
+        .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .active-badge {
+            display: inline-block;
+            background: #DCFCE7;
+            color: #166534;
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 999px;
+            margin-bottom: 14px;
+        }
+        .error-text { color: #DC2626; font-size: 0.9rem; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="consent-card">
+        <div class="icon-circle">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
+                <circle cx="12" cy="10" r="3"></circle>
+            </svg>
+        </div>
+
+        <h1 id="page-title">Location Sharing Request</h1>
+        <p id="page-subtitle" class="subtitle">Checking invitation details...</p>
+
+        <div id="invite-details" class="info-box" style="display: none;">
+            <div><strong>Purpose:</strong> <span id="detail-label">--</span></div>
+            <div><strong>Requested by:</strong> <span id="detail-owner">--</span></div>
+            <div><strong>Duration:</strong> <span id="detail-duration">--</span></div>
+            <div><strong>Shared Data:</strong> Live GPS Latitude, Longitude & Accuracy while active</div>
+        </div>
+
+        <div id="consent-form" style="display: none;">
+            <label for="device-name-input">Your Device Name</label>
+            <input type="text" id="device-name-input" placeholder="e.g. My Phone" value="Android Phone">
+            <button id="btn-accept-share" class="btn btn-primary">Accept & Share My Location</button>
+        </div>
+
+        <div id="active-panel" style="display: none; text-align: center;">
+            <span class="active-badge">Actively Sharing Location</span>
+            <p style="font-size: 0.85rem; color: #475569; margin-bottom: 12px;">
+                Your real-time GPS location is visible to the requester. You can stop sharing at any time.
+            </p>
+            <div class="info-box" style="text-align: left; font-family: monospace;">
+                <div>Latitude: <span id="live-lat">Acquiring GPS...</span></div>
+                <div>Longitude: <span id="live-lng">Acquiring GPS...</span></div>
+            </div>
+            <button id="btn-stop-share" class="btn btn-danger">Stop Sharing Now</button>
+        </div>
+
+        <p id="error-msg" class="error-text" style="display: none;"></p>
+    </div>
+
+    <script>
+        (function () {
+            const pathParts = window.location.pathname.split("/").filter(Boolean);
+            const code = pathParts[pathParts.length - 1];
+            let sessionToken = null;
+            let watchId = null;
+
+            const subtitle = document.getElementById("page-subtitle");
+            const detailsBox = document.getElementById("invite-details");
+            const consentForm = document.getElementById("consent-form");
+            const activePanel = document.getElementById("active-panel");
+            const errorMsg = document.getElementById("error-msg");
+
+            async function loadInvitation() {
+                if (!code || code === "share") {
+                    subtitle.textContent = "No invitation code provided.";
+                    return;
+                }
+                try {
+                    const res = await fetch(`/api/invitations/public/${encodeURIComponent(code)}`);
+                    const data = await res.json();
+                    if (!res.ok || !data.valid) {
+                        subtitle.textContent = data.message || "This invitation link is no longer valid.";
+                        return;
+                    }
+                    subtitle.textContent = "Review the details below before granting location access.";
+                    document.getElementById("detail-label").textContent = data.label;
+                    document.getElementById("detail-owner").textContent = data.requestedBy || "Administrator";
+                    document.getElementById("detail-duration").textContent = data.durationMinutes
+                        ? `${data.durationMinutes} minutes`
+                        : "Until you tap Stop Sharing";
+                    detailsBox.style.display = "block";
+                    consentForm.style.display = "block";
+                } catch {
+                    subtitle.textContent = "Unable to verify invitation link with server.";
+                }
+            }
+
+            document.getElementById("btn-accept-share").addEventListener("click", async () => {
+                if (!navigator.geolocation) {
+                    errorMsg.textContent = "Geolocation is not supported by your browser.";
+                    errorMsg.style.display = "block";
+                    return;
+                }
+                const btn = document.getElementById("btn-accept-share");
+                btn.disabled = true;
+                btn.textContent = "Authorizing...";
+                errorMsg.style.display = "none";
+
+                const deviceName = document.getElementById("device-name-input").value.trim() || "Shared Device";
+
+                try {
+                    const res = await fetch(`/api/invitations/public/${encodeURIComponent(code)}/authorize`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ deviceName })
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) {
+                        throw new Error(data.message || "Authorization failed");
+                    }
+                    sessionToken = data.sessionToken;
+                    consentForm.style.display = "none";
+                    activePanel.style.display = "block";
+                    startGpsWatch();
+                } catch (err) {
+                    errorMsg.textContent = err.message;
+                    errorMsg.style.display = "block";
+                    btn.disabled = false;
+                    btn.textContent = "Accept & Share My Location";
+                }
+            });
+
+            function startGpsWatch() {
+                watchId = navigator.geolocation.watchPosition(
+                    async (pos) => {
+                        const { latitude, longitude, accuracy, speed } = pos.coords;
+                        document.getElementById("live-lat").textContent = latitude.toFixed(6);
+                        document.getElementById("live-lng").textContent = longitude.toFixed(6);
+                        if (!sessionToken) return;
+                        try {
+                            const res = await fetch("/api/share/location", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ sessionToken, lat: latitude, lng: longitude, accuracy, speed })
+                            });
+                            if (res.status === 403 || res.status === 410) {
+                                stopSharingLocal("Session ended or expired.");
+                            }
+                        } catch {}
+                    },
+                    () => {
+                        errorMsg.textContent = "Please allow location permissions in your browser/device settings.";
+                        errorMsg.style.display = "block";
+                    },
+                    { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+                );
+            }
+
+            async function stopSharingLocal(msg) {
+                if (watchId !== null) {
+                    navigator.geolocation.clearWatch(watchId);
+                    watchId = null;
+                }
+                if (sessionToken) {
+                    await fetch("/api/share/stop", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ sessionToken })
+                    }).catch(() => {});
+                    sessionToken = null;
+                }
+                activePanel.style.display = "none";
+                subtitle.textContent = msg || "Location sharing stopped. No further data is being sent.";
+            }
+
+            document.getElementById("btn-stop-share").addEventListener("click", () => stopSharingLocal());
+            loadInvitation();
+        })();
+    </script>
+</body>
+</html>

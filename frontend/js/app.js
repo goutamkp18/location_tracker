@@ -1,37 +1,41 @@
 /**
- * LiveTracker - Mobile Application Controller
- * Developed by Gangadhar
- * Material 3 / Google Maps Inspired Real-time Location Application
+ * LIVETRACKER — CYBERPUNK COMMAND CENTRE CONTROLLER
+ * Engineered by Gangadhar
  */
 
 (function () {
     "use strict";
 
-    // ==================== STATE MANAGEMENT ====================
+    // ==================== STATE ====================
     const state = {
         user: null,
         token: localStorage.getItem("livetracker_auth_token") || null,
         serverUrl: localStorage.getItem("livetracker_server_url") || "",
-        currentTab: "tab-home",
+        gatewayUrl: "",
+        tunnelActive: false,
+        currentTab: "tab-command",
+        tabHistory: [],
         sessions: {},
+        invitations: [],
+        logs: [],
         selectedDeviceId: null,
         followTarget: true,
-        // Current device's active transparent location-sharing session
         activeSharing: JSON.parse(localStorage.getItem("livetracker_active_sharing") || "null"),
         sharingWatchId: null,
-        sharingIntervalId: null,
         map: null,
         mapMarkers: {},
+        mapCircles: {},
         mapPolylines: {},
-        socket: null
+        geocodeCache: {},
+        socket: null,
+        matrixRafId: null
     };
 
-    // ==================== API HELPERS ====================
+    // ==================== SERVER URL & FETCH ====================
     function getServerUrl() {
         if (state.serverUrl) {
             return state.serverUrl.replace(/\/+$/, "");
         }
-        // In Capacitor Android, window.location.origin might be 'https://localhost' or 'capacitor://localhost'
         const isCapacitor = window.Capacitor !== undefined || window.location.protocol === "capacitor:";
         if (isCapacitor) {
             return "http://localhost:6589";
@@ -39,215 +43,239 @@
         return window.location.origin;
     }
 
-    async function apiRequest(endpoint, options = {}) {
-        const baseUrl = getServerUrl();
-        const url = `${baseUrl}${endpoint}`;
+    function getPublicShareBaseUrl() {
+        return state.gatewayUrl || getServerUrl();
+    }
 
+    async function apiRequest(endpoint, options = {}) {
+        const url = `${getServerUrl()}${endpoint}`;
         const headers = {
             "Content-Type": "application/json",
             ...(options.headers || {})
         };
-
         if (state.token) {
             headers["Authorization"] = `Bearer ${state.token}`;
         }
 
-        try {
-            const response = await fetch(url, { ...options, headers });
-            const data = await response.json().catch(() => ({}));
+        const response = await fetch(url, { ...options, headers });
+        const data = await response.json().catch(() => ({}));
 
-            if (response.status === 401 && !endpoint.includes("/api/auth/login")) {
-                handleLogout();
-                showToast("Session expired. Please sign in.", "error");
-                throw new Error("UNAUTHORIZED");
-            }
+        if (response.status === 401 && !endpoint.includes("/api/auth/login")) {
+            handleLogout(true);
+            throw new Error("UNAUTHORIZED");
+        }
+        return { ok: response.ok, status: response.status, data };
+    }
 
-            return { ok: response.ok, status: response.status, data };
-        } catch (err) {
-            console.error(`API Error [${endpoint}]:`, err);
-            throw err;
+    // ==================== HAPTICS & TOASTS ====================
+    function triggerHaptic() {
+        if (navigator.vibrate) {
+            try { navigator.vibrate(10); } catch {}
         }
     }
 
-    // ==================== TOAST NOTIFICATIONS ====================
     function showToast(message, type = "success") {
         const container = document.getElementById("toast-container");
         if (!container) return;
-
         const toast = document.createElement("div");
-        toast.className = `toast toast-${type}`;
-
-        const iconSvg = type === "success" 
-            ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>`
-            : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
-
-        toast.innerHTML = `${iconSvg}<span>${message}</span>`;
+        toast.className = `toast ${type}`;
+        toast.textContent = `[${type.toUpperCase()}] ${message}`;
         container.appendChild(toast);
 
         setTimeout(() => {
             toast.style.opacity = "0";
-            toast.style.transform = "translateY(-10px)";
-            toast.style.transition = "all 0.3s ease";
-            setTimeout(() => toast.remove(), 300);
-        }, 3200);
+            toast.style.transition = "opacity 0.25s ease";
+            setTimeout(() => toast.remove(), 260);
+        }, 3000);
     }
 
-    // ==================== THEME MANAGEMENT ====================
-    function initTheme() {
-        const savedTheme = localStorage.getItem("livetracker_theme") || "system";
-        applyTheme(savedTheme);
+    // ==================== MATRIX SPLASH & REAL INIT ====================
+    function startMatrixRain() {
+        const canvas = document.getElementById("matrix-canvas");
+        if (!canvas) return;
+        if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
 
-        document.getElementById("theme-btn-dark")?.addEventListener("click", () => applyTheme("dark"));
-        document.getElementById("theme-btn-light")?.addEventListener("click", () => applyTheme("light"));
-        document.getElementById("theme-btn-system")?.addEventListener("click", () => applyTheme("system"));
-    }
+        const ctx = canvas.getContext("2d");
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        const cols = Math.floor(canvas.width / 16);
+        const drops = Array(cols).fill(1);
+        const chars = "01ABCDEF#$_";
 
-    function applyTheme(theme) {
-        localStorage.setItem("livetracker_theme", theme);
-        const body = document.body;
-
-        if (theme === "dark") {
-            body.classList.remove("theme-light");
-        } else if (theme === "light") {
-            body.classList.add("theme-light");
-        } else {
-            // System Default
-            if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
-                body.classList.add("theme-light");
-            } else {
-                body.classList.remove("theme-light");
-            }
-        }
-    }
-
-    // ==================== NAVIGATION CONTROLLER ====================
-    function initNavigation() {
-        const navItems = document.querySelectorAll(".nav-item");
-        navItems.forEach((btn) => {
-            btn.addEventListener("click", () => {
-                const targetTab = btn.getAttribute("data-tab");
-                switchTab(targetTab);
-            });
-        });
-
-        // Quick action buttons
-        document.getElementById("action-start-sharing")?.addEventListener("click", () => switchTab("tab-share"));
-        document.getElementById("action-view-map")?.addEventListener("click", () => switchTab("tab-map"));
-        document.getElementById("btn-empty-start-share")?.addEventListener("click", () => switchTab("tab-share"));
-    }
-
-    function switchTab(tabId) {
-        if (state.currentTab === tabId) return;
-
-        // Hide all tabs
-        document.querySelectorAll(".tab-content").forEach((tab) => tab.classList.remove("active"));
-        // Remove active class from nav buttons
-        document.querySelectorAll(".nav-item").forEach((btn) => {
-            btn.classList.toggle("active", btn.getAttribute("data-tab") === tabId);
-        });
-
-        const activeTabEl = document.getElementById(tabId);
-        if (activeTabEl) {
-            activeTabEl.classList.add("active");
-            state.currentTab = tabId;
-
-            // Invalidate Leaflet Map Size when switching to map tab
-            if (tabId === "tab-map") {
-                setTimeout(() => {
-                    if (state.map) {
-                        state.map.invalidateSize();
-                        centerSelectedTarget();
-                    } else {
-                        initLeafletMap();
+        let lastFrame = 0;
+        function draw(ts) {
+            if (ts - lastFrame > 55) {
+                lastFrame = ts;
+                ctx.fillStyle = "rgba(5, 8, 5, 0.14)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = "#00FF41";
+                ctx.font = "13px JetBrains Mono, monospace";
+                for (let i = 0; i < drops.length; i++) {
+                    const ch = chars[Math.floor(Math.random() * chars.length)];
+                    ctx.fillText(ch, i * 16, drops[i] * 16);
+                    if (drops[i] * 16 > canvas.height && Math.random() > 0.975) {
+                        drops[i] = 0;
                     }
-                }, 150);
+                    drops[i]++;
+                }
             }
+            state.matrixRafId = requestAnimationFrame(draw);
+        }
+        state.matrixRafId = requestAnimationFrame(draw);
+    }
 
-            if (tabId === "tab-devices") {
-                renderDevicesTab();
-            }
+    function stopMatrixRain() {
+        if (state.matrixRafId) {
+            cancelAnimationFrame(state.matrixRafId);
+            state.matrixRafId = null;
         }
     }
 
-    // ==================== AUTHENTICATION FLOW ====================
-    async function checkAuthStatus() {
-        if (!state.token) {
-            showAuthScreen();
-            return;
-        }
+    function appendSplashLine(text, cls = "") {
+        const box = document.getElementById("splash-init-box");
+        if (!box) return;
+        const line = document.createElement("div");
+        line.className = `splash-log-line ${cls}`;
+        line.textContent = text;
+        box.appendChild(line);
+    }
 
+    async function runInitializationSequence() {
+        startMatrixRain();
+        appendSplashLine(`[NET] Endpoint: ${getServerUrl()}`);
+
+        let gatewayOnline = false;
         try {
-            const res = await apiRequest("/api/auth/me");
-            if (res.ok && res.data.authenticated) {
-                state.user = res.data.user;
-                hideAuthScreen();
-                loadDashboardData();
+            const res = await apiRequest("/api/status");
+            if (res.ok && res.data.online) {
+                gatewayOnline = true;
+                state.tunnelActive = Boolean(res.data.tunnelActive);
+                state.gatewayUrl = res.data.remoteURL || "";
+                appendSplashLine(`[API] Gateway reachable (${state.tunnelActive ? "CLOUDFLARE" : "LOCAL"})`, "ok");
+                setAuthConnStatus(true, state.tunnelActive ? "TUNNEL READY" : "LOCAL GATEWAY ONLINE");
             } else {
-                showAuthScreen();
+                appendSplashLine(`[API] Gateway returned HTTP ${res.status}`, "warn");
+                setAuthConnStatus(false, "GATEWAY ERROR");
             }
         } catch {
+            appendSplashLine(`[NET] Gateway unreachable — configure URL at login`, "warn");
+            setAuthConnStatus(false, "GATEWAY OFFLINE");
+        }
+
+        if (state.token && gatewayOnline) {
+            appendSplashLine(`[AUTH] Verifying stored session token...`);
+            try {
+                const meRes = await apiRequest("/api/auth/me");
+                if (meRes.ok && meRes.data.authenticated) {
+                    state.user = meRes.data.user;
+                    appendSplashLine(`[AUTH] Session verified (${state.user.username})`, "ok");
+                    hideAuthScreen();
+                    onAuthenticatedReady();
+                } else {
+                    appendSplashLine(`[AUTH] Session invalid — login required`, "warn");
+                    showAuthScreen();
+                }
+            } catch {
+                showAuthScreen();
+            }
+        } else {
+            appendSplashLine(`[AUTH] Awaiting operator credentials...`);
             showAuthScreen();
         }
+
+        setTimeout(() => {
+            document.getElementById("splash-screen")?.classList.add("hidden");
+            stopMatrixRain();
+        }, 700);
+    }
+
+    // ==================== AUTH TERMINAL ====================
+    function setAuthConnStatus(online, label) {
+        const pill = document.getElementById("auth-conn-pill");
+        const text = document.getElementById("auth-server-status");
+        if (!pill || !text) return;
+        pill.className = `status-pill ${online ? "online" : "error"}`;
+        text.textContent = label;
     }
 
     function showAuthScreen() {
-        const authScreen = document.getElementById("auth-screen");
-        if (authScreen) authScreen.style.display = "flex";
+        const auth = document.getElementById("auth-screen");
+        if (auth) auth.style.display = "flex";
     }
 
     function hideAuthScreen() {
-        const authScreen = document.getElementById("auth-screen");
-        if (authScreen) authScreen.style.display = "none";
+        const auth = document.getElementById("auth-screen");
+        if (auth) auth.style.display = "none";
     }
 
-    function handleLogout() {
+    function handleLogout(silent = false) {
         state.token = null;
         state.user = null;
         localStorage.removeItem("livetracker_auth_token");
+        if (state.socket) {
+            state.socket.disconnect();
+            state.socket = null;
+        }
         showAuthScreen();
-        showToast("Signed out successfully");
+        if (!silent) showToast("Operator disconnected");
     }
 
-    function initAuthForm() {
+    function initAuthTerminal() {
         const form = document.getElementById("auth-form");
-        const btnTogglePassword = document.getElementById("btn-toggle-password");
-        const passwordInput = document.getElementById("login-password");
-        const errorBanner = document.getElementById("auth-error-banner");
-        const errorText = document.getElementById("auth-error-text");
-        const btnLogin = document.getElementById("btn-login");
-        const btnToggleServer = document.getElementById("btn-toggle-server-config");
-        const serverConfigBox = document.getElementById("auth-server-config");
-        const authServerInput = document.getElementById("auth-server-url-input");
+        const passInput = document.getElementById("login-password");
+        const errBanner = document.getElementById("auth-error-banner");
+        const errText = document.getElementById("auth-error-text");
+        const authUrlInput = document.getElementById("auth-server-url-input");
 
-        if (authServerInput) {
-            authServerInput.value = state.serverUrl || "";
-        }
+        if (authUrlInput) authUrlInput.value = state.serverUrl || "";
 
-        btnToggleServer?.addEventListener("click", () => {
-            const isHidden = serverConfigBox.style.display === "none";
-            serverConfigBox.style.display = isHidden ? "block" : "none";
+        document.getElementById("btn-toggle-password")?.addEventListener("click", () => {
+            passInput.type = passInput.type === "password" ? "text" : "password";
         });
 
-        btnTogglePassword?.addEventListener("click", () => {
-            const isPassword = passwordInput.type === "password";
-            passwordInput.type = isPassword ? "text" : "password";
+        document.getElementById("btn-toggle-server-config")?.addEventListener("click", () => {
+            const box = document.getElementById("auth-server-config");
+            box.style.display = box.style.display === "none" ? "block" : "none";
+        });
+
+        document.getElementById("btn-auth-probe")?.addEventListener("click", async () => {
+            const val = authUrlInput.value.trim();
+            state.serverUrl = val;
+            localStorage.setItem("livetracker_server_url", val);
+            document.getElementById("settings-server-url").value = val;
+            setAuthConnStatus(false, "PROBING...");
+            try {
+                const res = await apiRequest("/api/status");
+                if (res.ok) {
+                    setAuthConnStatus(true, res.data.tunnelActive ? "TUNNEL READY" : "GATEWAY ONLINE");
+                    showToast("Gateway reachable");
+                } else {
+                    setAuthConnStatus(false, "GATEWAY ERROR");
+                    showToast("Gateway error", "error");
+                }
+            } catch {
+                setAuthConnStatus(false, "UNREACHABLE");
+                showToast("Cannot reach gateway URL", "error");
+            }
         });
 
         form?.addEventListener("submit", async (e) => {
             e.preventDefault();
-            errorBanner.style.display = "none";
-            btnLogin.disabled = true;
-            document.getElementById("btn-login-text").textContent = "Authenticating...";
+            errBanner.style.display = "none";
+            const btn = document.getElementById("btn-login");
+            const btnText = document.getElementById("btn-login-text");
+            btn.disabled = true;
+            btnText.textContent = "AUTHENTICATING...";
+
+            const customUrl = authUrlInput?.value.trim();
+            if (customUrl !== undefined && customUrl !== state.serverUrl) {
+                state.serverUrl = customUrl;
+                localStorage.setItem("livetracker_server_url", customUrl);
+                document.getElementById("settings-server-url").value = customUrl;
+            }
 
             const username = document.getElementById("login-username").value.trim();
-            const password = passwordInput.value;
-            const customServerUrl = document.getElementById("auth-server-url-input")?.value.trim();
-            if (customServerUrl !== undefined && customServerUrl !== state.serverUrl) {
-                state.serverUrl = customServerUrl;
-                localStorage.setItem("livetracker_server_url", customServerUrl);
-                const settingsInput = document.getElementById("settings-server-url");
-                if (settingsInput) settingsInput.value = customServerUrl;
-            }
+            const password = passInput.value;
 
             try {
                 const res = await apiRequest("/api/auth/login", {
@@ -260,343 +288,369 @@
                     state.user = res.data.user;
                     localStorage.setItem("livetracker_auth_token", res.data.token);
                     hideAuthScreen();
-                    showToast("Authentication successful");
-                    loadDashboardData();
-                    initSocketConnection();
+                    showToast("Authentication granted");
+                    onAuthenticatedReady();
                 } else {
-                    errorText.textContent = res.data.message || "Invalid credentials.";
-                    errorBanner.style.display = "block";
+                    errText.textContent = res.data.message || "ACCESS DENIED";
+                    errBanner.style.display = "flex";
                 }
             } catch {
-                errorText.textContent = "Unable to connect to LiveTracker server.";
-                errorBanner.style.display = "block";
+                errText.textContent = "GATEWAY UNREACHABLE — CHECK SERVER URL";
+                errBanner.style.display = "flex";
+                setAuthConnStatus(false, "GATEWAY OFFLINE");
             } finally {
-                btnLogin.disabled = false;
-                document.getElementById("btn-login-text").textContent = "Sign In";
+                btn.disabled = false;
+                btnText.textContent = "AUTHENTICATE";
             }
         });
 
         document.getElementById("btn-logout")?.addEventListener("click", async () => {
             await apiRequest("/api/auth/logout", { method: "POST" }).catch(() => {});
-            handleLogout();
+            handleLogout(false);
         });
     }
 
-    // ==================== DASHBOARD & SESSIONS ====================
-    async function loadDashboardData() {
-        try {
-            const [statusRes, sessionsRes] = await Promise.all([
-                apiRequest("/api/status"),
-                apiRequest("/api/sessions")
-            ]);
+    function onAuthenticatedReady() {
+        const username = state.user?.username || "admin";
+        document.getElementById("cmd-admin-label").textContent = `ADMIN: ${username.toUpperCase()}`;
+        document.getElementById("settings-username").textContent = username;
+        loadAllData();
+        initSocketConnection();
+    }
 
-            if (statusRes.ok) {
-                document.getElementById("home-server-badge").textContent = "Connected";
-                document.getElementById("stat-network-mode").textContent = statusRes.data.remoteURL.includes("trycloudflare") 
-                    ? "Cloudflare Tunnel" 
-                    : "Local Host";
-            }
+    // ==================== NAVIGATION & HARDWARE BACK ====================
+    function initNavigation() {
+        document.querySelectorAll(".nav-item").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                triggerHaptic();
+                switchTab(btn.getAttribute("data-tab"));
+            });
+        });
 
-            if (sessionsRes.ok) {
-                state.sessions = {};
-                sessionsRes.data.sessions.forEach((s) => {
-                    state.sessions[s.id] = s;
-                });
-                renderHomeDashboard();
-                renderDevicesTab();
-                updateMapMarkers();
-            }
-        } catch (err) {
-            console.error("Dashboard load failed:", err);
-            document.getElementById("home-server-badge").textContent = "Offline";
+        document.getElementById("btn-cmd-create-invite")?.addEventListener("click", () => switchTab("tab-links"));
+        document.getElementById("btn-empty-go-links")?.addEventListener("click", () => switchTab("tab-links"));
+
+        // Capacitor Android Hardware Back Button
+        if (window.Capacitor?.Plugins?.App) {
+            window.Capacitor.Plugins.App.addListener("backButton", () => {
+                if (state.currentTab !== "tab-command") {
+                    const prev = state.tabHistory.pop() || "tab-command";
+                    switchTab(prev, false);
+                } else {
+                    window.Capacitor.Plugins.App.exitApp();
+                }
+            });
         }
     }
 
-    function renderHomeDashboard() {
-        const sessionList = Object.values(state.sessions);
-        const activeSessions = sessionList.filter((s) => s.status === "active");
+    function switchTab(tabId, recordHistory = true) {
+        if (state.currentTab === tabId) return;
+        if (recordHistory) state.tabHistory.push(state.currentTab);
 
-        document.getElementById("stat-active-count").textContent = activeSessions.length;
+        document.querySelectorAll(".tab-content").forEach((el) => el.classList.remove("active"));
+        document.querySelectorAll(".nav-item").forEach((btn) => {
+            btn.classList.toggle("active", btn.getAttribute("data-tab") === tabId);
+        });
 
-        const homeListEl = document.getElementById("home-device-list");
-        const emptyStateEl = document.getElementById("home-empty-state");
+        const next = document.getElementById(tabId);
+        if (!next) return;
+        next.classList.add("active");
+        state.currentTab = tabId;
 
-        if (sessionList.length === 0) {
-            homeListEl.innerHTML = "";
-            emptyStateEl.style.display = "block";
+        if (tabId === "tab-radar") {
+            setTimeout(() => {
+                if (state.map) {
+                    state.map.invalidateSize();
+                    centerSelectedTarget();
+                } else {
+                    initLeafletMap();
+                }
+            }, 120);
+        } else if (tabId === "tab-links") {
+            loadInvitations();
+        } else if (tabId === "tab-logs") {
+            loadSystemLogs();
+        }
+    }
+
+    // ==================== DATA LOADING & COUNTERS ====================
+    function animateCounter(el, targetVal) {
+        if (!el) return;
+        const startVal = parseInt(el.textContent, 10) || 0;
+        if (startVal === targetVal) {
+            el.textContent = targetVal;
+            return;
+        }
+        const duration = 350;
+        const startTime = performance.now();
+        function step(now) {
+            const p = Math.min((now - startTime) / duration, 1);
+            el.textContent = Math.round(startVal + (targetVal - startVal) * p);
+            if (p < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+    }
+
+    async function loadAllData() {
+        await Promise.all([loadStatus(), loadSessions(), loadInvitations(), loadSystemLogs()]);
+    }
+
+    async function loadStatus() {
+        try {
+            const res = await apiRequest("/api/status");
+            if (!res.ok) return;
+            const d = res.data;
+            state.tunnelActive = Boolean(d.tunnelActive);
+            state.gatewayUrl = d.remoteURL || "";
+
+            const gwDisplay = document.getElementById("gateway-url-display");
+            const gwBadge = document.getElementById("gateway-status-badge");
+            const gwText = document.getElementById("gateway-status-text");
+            const cmdPill = document.getElementById("cmd-conn-pill");
+            const cmdText = document.getElementById("cmd-conn-text");
+            const netStat = document.getElementById("stat-network-status");
+
+            if (gwDisplay) {
+                gwDisplay.textContent = state.gatewayUrl || `${getServerUrl()} (LOCAL)`;
+            }
+            if (gwBadge && gwText) {
+                gwBadge.className = `status-pill ${state.tunnelActive ? "online" : "warn"}`;
+                gwText.textContent = state.tunnelActive ? "TUNNEL ACTIVE" : "LOCAL ONLY";
+            }
+            if (cmdPill && cmdText) {
+                cmdPill.className = "status-pill online";
+                cmdText.textContent = "ONLINE";
+            }
+            if (netStat) {
+                netStat.textContent = state.tunnelActive ? "TUNNEL" : "LOCAL";
+                netStat.style.color = state.tunnelActive ? "var(--neon-green)" : "var(--warning)";
+            }
+
+            animateCounter(document.getElementById("stat-total-invites"), d.totalInvitations || 0);
+        } catch {
+            document.getElementById("cmd-conn-pill").className = "status-pill error";
+            document.getElementById("cmd-conn-text").textContent = "OFFLINE";
+            document.getElementById("stat-network-status").textContent = "OFFLINE";
+            document.getElementById("stat-network-status").style.color = "var(--error)";
+        }
+    }
+
+    async function loadSessions() {
+        try {
+            const res = await apiRequest("/api/sessions");
+            if (!res.ok) return;
+            state.sessions = {};
+            res.data.sessions.forEach((s) => {
+                state.sessions[s.id] = s;
+            });
+            renderCommandSessions();
+            updateMapMarkers();
+        } catch {}
+    }
+
+    function renderCommandSessions() {
+        const list = Object.values(state.sessions);
+        const activeList = list.filter((s) => s.status === "active");
+
+        animateCounter(document.getElementById("stat-active-devices"), list.length);
+        animateCounter(document.getElementById("stat-live-sessions"), activeList.length);
+
+        const container = document.getElementById("cmd-sessions-list");
+        const empty = document.getElementById("cmd-empty-state");
+        if (!container || !empty) return;
+
+        if (list.length === 0) {
+            container.innerHTML = "";
+            empty.style.display = "block";
             return;
         }
 
-        emptyStateEl.style.display = "none";
-        homeListEl.innerHTML = "";
+        empty.style.display = "none";
+        container.innerHTML = "";
 
-        sessionList.forEach((device) => {
-            const isLive = device.status === "active";
-            const badgeClass = isLive ? "badge-success" : (device.status === "expired" ? "badge-warning" : "badge-error");
-            const statusLabel = isLive ? "Live" : (device.status === "expired" ? "Expired" : "Stopped");
-
+        list.forEach((s) => {
+            const isLive = s.status === "active";
+            const pillClass = isLive ? "online" : (s.status === "expired" ? "warn" : "error");
             const card = document.createElement("div");
-            card.className = "card";
-            card.style.marginBottom = "12px";
+            card.className = "cyber-card";
             card.innerHTML = `
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <div style="font-weight: 700; font-size: 0.95rem; display: flex; align-items: center; gap: 8px;">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect><path d="M12 18h.01"></path></svg>
-                        <span>${escapeHtml(device.deviceName)}</span>
-                    </div>
-                    <span class="badge ${badgeClass}">
-                        <span class="badge-dot"></span> ${statusLabel}
+                <div class="card-header-row" style="margin-bottom: 8px;">
+                    <div class="mono" style="font-size: 0.88rem; font-weight: 700; color: var(--text-primary);">${escapeHtml(s.deviceName)}</div>
+                    <span class="status-pill ${pillClass}">
+                        <span class="pulse-dot"></span> ${s.status.toUpperCase()}
                     </span>
                 </div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 12px;">
-                    <span>Code: <strong style="font-family: monospace; color: var(--text-primary);">${device.shareCode}</strong></span>
-                    <span>Last active: ${device.lastUpdated ? new Date(device.lastUpdated).toLocaleTimeString() : "Pending"}</span>
+                <div class="mono" style="font-size: 0.72rem; color: var(--text-muted); margin-bottom: 10px;">
+                    CODE: <strong style="color: var(--cyber-mint);">${escapeHtml(s.shareCode)}</strong> •
+                    LAST PING: ${s.lastUpdated ? new Date(s.lastUpdated).toLocaleTimeString() : "AWAITING GPS"}
                 </div>
                 <div style="display: flex; gap: 8px;">
-                    <button class="btn btn-primary btn-sm btn-view-map-device" data-id="${device.id}" style="flex: 1;">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon></svg>
-                        View on Map
-                    </button>
-                    <button class="btn btn-danger btn-sm btn-revoke-device" data-id="${device.id}" title="Revoke session">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
-                    </button>
+                    <button class="btn btn-neon btn-sm btn-track-node" data-id="${s.id}" style="flex: 1;">VIEW ON RADAR</button>
+                    <button class="btn btn-danger btn-sm btn-revoke-node" data-id="${s.id}">REVOKE</button>
                 </div>
             `;
-            homeListEl.appendChild(card);
+            container.appendChild(card);
         });
 
-        // Event listeners for card buttons
-        document.querySelectorAll(".btn-view-map-device").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                const id = btn.getAttribute("data-id");
-                selectDeviceForMap(id);
-            });
+        container.querySelectorAll(".btn-track-node").forEach((btn) => {
+            btn.addEventListener("click", () => selectDeviceForRadar(btn.getAttribute("data-id")));
         });
-
-        document.querySelectorAll(".btn-revoke-device").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                const id = btn.getAttribute("data-id");
-                revokeSession(id);
-            });
-        });
-    }
-
-    function renderDevicesTab() {
-        const fullListEl = document.getElementById("devices-full-list");
-        if (!fullListEl) return;
-
-        const sessionList = Object.values(state.sessions);
-        const searchQuery = (document.getElementById("device-search-input")?.value || "").toLowerCase().trim();
-        const activeFilter = document.querySelector(".device-filter-btn.active")?.getAttribute("data-filter") || "all";
-
-        const filtered = sessionList.filter((s) => {
-            const matchesSearch = s.deviceName.toLowerCase().includes(searchQuery) || s.shareCode.toLowerCase().includes(searchQuery);
-            if (!matchesSearch) return false;
-
-            if (activeFilter === "active") return s.status === "active";
-            if (activeFilter === "expired") return s.status === "expired" || s.status === "stopped";
-            return true;
-        });
-
-        if (filtered.length === 0) {
-            fullListEl.innerHTML = `<div class="card" style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 24px;">No matching devices found</div>`;
-            return;
-        }
-
-        fullListEl.innerHTML = "";
-        filtered.forEach((device) => {
-            const isLive = device.status === "active";
-            const badgeClass = isLive ? "badge-success" : (device.status === "expired" ? "badge-warning" : "badge-error");
-
-            const div = document.createElement("div");
-            div.className = "card";
-            div.style.marginBottom = "12px";
-            div.innerHTML = `
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <div style="font-weight: 700; font-size: 0.95rem;">${escapeHtml(device.deviceName)}</div>
-                    <span class="badge ${badgeClass}">${device.status.toUpperCase()}</span>
-                </div>
-                <div style="font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 12px;">
-                    <div>Share Code: <code>${device.shareCode}</code></div>
-                    <div>Expires: ${device.expiresAt ? new Date(device.expiresAt).toLocaleTimeString() : "Until stopped"}</div>
-                </div>
-                <div style="display: flex; gap: 8px;">
-                    <button class="btn btn-primary btn-sm btn-view-map-device" data-id="${device.id}" style="flex: 1;">View Map</button>
-                    <button class="btn btn-danger btn-sm btn-revoke-device" data-id="${device.id}">Revoke Access</button>
-                </div>
-            `;
-            fullListEl.appendChild(div);
-        });
-
-        // Attach listeners
-        fullListEl.querySelectorAll(".btn-view-map-device").forEach((btn) => {
-            btn.addEventListener("click", () => selectDeviceForMap(btn.getAttribute("data-id")));
-        });
-
-        fullListEl.querySelectorAll(".btn-revoke-device").forEach((btn) => {
+        container.querySelectorAll(".btn-revoke-node").forEach((btn) => {
             btn.addEventListener("click", () => revokeSession(btn.getAttribute("data-id")));
         });
     }
 
     async function revokeSession(sessionId) {
-        if (!confirm("Are you sure you want to revoke and delete this location sharing session?")) return;
-
         try {
             const res = await apiRequest(`/api/sessions/${sessionId}`, { method: "DELETE" });
             if (res.ok) {
                 delete state.sessions[sessionId];
-                showToast("Session revoked");
-                renderHomeDashboard();
-                renderDevicesTab();
+                renderCommandSessions();
                 removeMapMarker(sessionId);
+                showToast("Session revoked", "warning");
             }
         } catch {
             showToast("Failed to revoke session", "error");
         }
     }
 
-    // ==================== FULLSCREEN LEAFLET MAP ====================
+    // ==================== LIVE GEO MONITOR (RADAR) ====================
     function initLeafletMap() {
-        const mapContainer = document.getElementById("map-container");
-        if (!mapContainer || state.map) return;
-
-        // Default location (e.g. Bangalore center fallback)
-        const defaultLatLng = [12.9716, 77.5946];
+        const container = document.getElementById("map-container");
+        if (!container || state.map) return;
 
         state.map = L.map("map-container", {
             zoomControl: false,
             attributionControl: true
-        }).setView(defaultLatLng, 13);
+        }).setView([20.5937, 78.9629], 5);
 
-        // Standard OpenStreetMap Tile Layer
         L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
             maxZoom: 19,
-            attribution: '© OpenStreetMap contributors'
+            attribution: "© OpenStreetMap"
         }).addTo(state.map);
 
-        // Recenter Button
-        document.getElementById("btn-map-recenter")?.addEventListener("click", () => {
-            centerSelectedTarget();
+        document.getElementById("btn-map-zoom-in")?.addEventListener("click", () => state.map.zoomIn());
+        document.getElementById("btn-map-zoom-out")?.addEventListener("click", () => state.map.zoomOut());
+        document.getElementById("btn-map-recenter")?.addEventListener("click", () => centerSelectedTarget());
+        document.getElementById("btn-map-fullscreen")?.addEventListener("click", () => {
+            if (!document.fullscreenElement) {
+                document.getElementById("tab-radar")?.requestFullscreen?.().catch(() => {});
+            } else {
+                document.exitFullscreen?.().catch(() => {});
+            }
         });
-
-        // Follow Toggle Button
-        const btnFollow = document.getElementById("btn-map-follow");
-        btnFollow?.addEventListener("click", () => {
-            state.followTarget = !state.followTarget;
-            btnFollow.style.background = state.followTarget ? "var(--primary)" : "var(--nav-bg)";
-            showToast(state.followTarget ? "Auto-follow enabled" : "Auto-follow disabled");
+        document.getElementById("radar-sheet-handle")?.addEventListener("click", () => {
+            document.getElementById("radar-bottom-sheet")?.classList.toggle("collapsed");
         });
 
         updateMapMarkers();
     }
 
-    function createRadarIcon() {
-        return L.divIcon({
-            className: "custom-map-radar",
-            iconSize: [20, 20],
-            iconAnchor: [10, 10]
-        });
-    }
-
     function updateMapMarkers() {
         if (!state.map) return;
+        Object.values(state.sessions).forEach((s) => {
+            if (s.lat == null || s.lng == null) return;
+            const ll = [s.lat, s.lng];
 
-        const sessionList = Object.values(state.sessions);
+            if (!state.mapMarkers[s.id]) {
+                const icon = L.divIcon({ className: "tactical-marker", iconSize: [18, 18], iconAnchor: [9, 9] });
+                const marker = L.marker(ll, { icon }).addTo(state.map);
+                marker.on("click", () => selectDeviceForRadar(s.id));
+                state.mapMarkers[s.id] = marker;
 
-        sessionList.forEach((session) => {
-            if (session.lat == null || session.lng == null) return;
-
-            const latLng = [session.lat, session.lng];
-
-            if (!state.mapMarkers[session.id]) {
-                const marker = L.marker(latLng, { icon: createRadarIcon() }).addTo(state.map);
-                marker.on("click", () => selectDeviceForMap(session.id));
-                state.mapMarkers[session.id] = marker;
-
-                // Polyline for history trail
-                const polyline = L.polyline([latLng], {
-                    color: '#2563EB',
-                    weight: 4,
-                    opacity: 0.7,
-                    dashArray: '6, 8',
-                    lineCap: 'round'
+                const radius = s.accuracy && s.accuracy > 0 ? s.accuracy : 35;
+                state.mapCircles[s.id] = L.circle(ll, {
+                    radius,
+                    color: "#00FF41",
+                    fillColor: "#00FF41",
+                    fillOpacity: 0.1,
+                    weight: 1
                 }).addTo(state.map);
-                state.mapPolylines[session.id] = polyline;
+
+                state.mapPolylines[s.id] = L.polyline([ll], {
+                    color: "#00D9A5",
+                    weight: 3,
+                    opacity: 0.75,
+                    dashArray: "5, 7"
+                }).addTo(state.map);
             } else {
-                state.mapMarkers[session.id].setLatLng(latLng);
-                if (state.mapPolylines[session.id]) {
-                    state.mapPolylines[session.id].addLatLng(latLng);
+                state.mapMarkers[s.id].setLatLng(ll);
+                if (state.mapCircles[s.id]) {
+                    state.mapCircles[s.id].setLatLng(ll);
+                    if (s.accuracy) state.mapCircles[s.id].setRadius(s.accuracy);
                 }
+                state.mapPolylines[s.id]?.addLatLng(ll);
             }
         });
-
-        if (state.selectedDeviceId && state.followTarget) {
-            centerSelectedTarget();
-        }
     }
 
     function removeMapMarker(sessionId) {
-        if (state.mapMarkers[sessionId]) {
-            state.map.removeLayer(state.mapMarkers[sessionId]);
-            delete state.mapMarkers[sessionId];
-        }
-        if (state.mapPolylines[sessionId]) {
-            state.map.removeLayer(state.mapPolylines[sessionId]);
-            delete state.mapPolylines[sessionId];
+        [state.mapMarkers, state.mapCircles, state.mapPolylines].forEach((store) => {
+            if (store[sessionId] && state.map) {
+                state.map.removeLayer(store[sessionId]);
+                delete store[sessionId];
+            }
+        });
+    }
+
+    function selectDeviceForRadar(sessionId) {
+        const s = state.sessions[sessionId];
+        if (!s) return;
+        state.selectedDeviceId = sessionId;
+        switchTab("tab-radar");
+        updateRadarSheet(s);
+
+        if (s.lat != null && s.lng != null && state.map) {
+            state.map.flyTo([s.lat, s.lng], 16, { animate: true, duration: 0.9 });
         }
     }
 
-    function selectDeviceForMap(sessionId) {
-        state.selectedDeviceId = sessionId;
-        const session = state.sessions[sessionId];
-        if (!session) return;
+    function updateRadarSheet(s) {
+        document.getElementById("radar-selected-label").textContent = s.deviceName.toUpperCase();
+        document.getElementById("sheet-device-name").textContent = s.deviceName;
+        document.getElementById("sheet-lat").textContent = s.lat != null ? s.lat.toFixed(6) : "--";
+        document.getElementById("sheet-lng").textContent = s.lng != null ? s.lng.toFixed(6) : "--";
+        document.getElementById("sheet-accuracy").textContent = s.accuracy != null ? `±${Math.round(s.accuracy)}m` : "--";
+        document.getElementById("sheet-updated").textContent = s.lastUpdated ? new Date(s.lastUpdated).toLocaleTimeString() : "--";
 
-        switchTab("tab-map");
+        const pill = document.getElementById("sheet-status-pill");
+        pill.className = `status-pill ${s.status === "active" ? "online" : "warn"}`;
+        pill.textContent = s.status.toUpperCase();
 
-        document.getElementById("map-active-device-name").textContent = session.deviceName;
-        document.getElementById("sheet-device-name").textContent = session.deviceName;
-        document.getElementById("sheet-device-status").textContent = session.status.toUpperCase();
-        document.getElementById("sheet-lat").textContent = session.lat != null ? session.lat.toFixed(6) : "--";
-        document.getElementById("sheet-lng").textContent = session.lng != null ? session.lng.toFixed(6) : "--";
-        document.getElementById("sheet-accuracy").textContent = session.accuracy ? `±${Math.round(session.accuracy)}m` : "--";
-        document.getElementById("sheet-speed").textContent = session.speed ? `${Math.round(session.speed * 3.6)} km/h` : "Stationary";
-        document.getElementById("sheet-last-seen").textContent = session.lastUpdated ? new Date(session.lastUpdated).toLocaleTimeString() : "--";
+        if (s.lat != null && s.lng != null) {
+            resolveApproxAddress(s.lat, s.lng);
+        }
+    }
 
-        if (session.lat != null && session.lng != null && state.map) {
-            state.map.flyTo([session.lat, session.lng], 16, { animate: true, duration: 1 });
+    async function resolveApproxAddress(lat, lng) {
+        const key = `${lat.toFixed(3)},${lng.toFixed(3)}`;
+        const addrEl = document.getElementById("sheet-address");
+        if (state.geocodeCache[key]) {
+            addrEl.textContent = state.geocodeCache[key];
+            return;
+        }
+        try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+            const data = await res.json();
+            const label = data.display_name ? data.display_name.split(",").slice(0, 3).join(", ") : "Coordinates Verified";
+            state.geocodeCache[key] = label;
+            addrEl.textContent = label;
+        } catch {
+            addrEl.textContent = "Coordinates Verified";
         }
     }
 
     function centerSelectedTarget() {
         if (!state.map) return;
-
-        let targetCoords = null;
-        if (state.selectedDeviceId && state.sessions[state.selectedDeviceId]) {
-            const s = state.sessions[state.selectedDeviceId];
-            if (s.lat != null && s.lng != null) {
-                targetCoords = [s.lat, s.lng];
-            }
-        }
-
-        if (!targetCoords) {
-            // Pick first active session with coords
-            for (const s of Object.values(state.sessions)) {
-                if (s.lat != null && s.lng != null) {
-                    targetCoords = [s.lat, s.lng];
-                    break;
-                }
-            }
-        }
-
-        if (targetCoords) {
-            state.map.flyTo(targetCoords, 16, { animate: true, duration: 1 });
+        const target = state.sessions[state.selectedDeviceId] || Object.values(state.sessions).find((s) => s.lat != null);
+        if (target && target.lat != null && target.lng != null) {
+            state.map.flyTo([target.lat, target.lng], 16, { animate: true, duration: 0.9 });
         }
     }
 
-    // ==================== TRANSPARENT LOCATION SHARING ====================
-    function initLocationSharing() {
-        // Duration selector chips
-        const chips = document.querySelectorAll(".duration-chip");
+    // ==================== SHARING LINKS & INVITATIONS ====================
+    function initLinksTab() {
+        const chips = document.querySelectorAll("#invite-duration-grid .duration-chip");
         chips.forEach((chip) => {
             chip.addEventListener("click", () => {
                 chips.forEach((c) => c.classList.remove("selected"));
@@ -604,344 +658,384 @@
             });
         });
 
-        // Start Sharing button
-        document.getElementById("btn-start-sharing")?.addEventListener("click", startTransparentSharing);
+        document.getElementById("btn-create-invite")?.addEventListener("click", createInvitation);
+        document.getElementById("btn-refresh-invites")?.addEventListener("click", loadInvitations);
+        document.getElementById("btn-self-share-start")?.addEventListener("click", startSelfSharing);
+        document.getElementById("btn-self-share-stop")?.addEventListener("click", stopSelfSharing);
 
-        // Stop Sharing buttons
-        document.getElementById("btn-stop-sharing")?.addEventListener("click", stopTransparentSharing);
-        document.getElementById("btn-home-stop-sharing")?.addEventListener("click", stopTransparentSharing);
+        document.getElementById("btn-copy-gateway")?.addEventListener("click", () => {
+            copyText(getPublicShareBaseUrl(), "Gateway URL copied");
+        });
+        document.getElementById("btn-share-gateway")?.addEventListener("click", () => {
+            nativeShare("LiveTracker Gateway", getPublicShareBaseUrl());
+        });
 
-        // Restore active session if found in localStorage
         if (state.activeSharing) {
-            restoreActiveSharing();
+            restoreSelfSharing();
         }
     }
 
-    async function startTransparentSharing() {
-        const deviceName = document.getElementById("share-device-name")?.value.trim() || "Android Device";
-        const selectedChip = document.querySelector(".duration-chip.selected");
-        const durationMinutes = selectedChip ? parseInt(selectedChip.getAttribute("data-minutes"), 10) : 15;
+    async function createInvitation() {
+        const label = document.getElementById("invite-label-input")?.value.trim() || "Authorized Location Request";
+        const selectedChip = document.querySelector("#invite-duration-grid .duration-chip.selected");
+        const durationMinutes = selectedChip ? parseInt(selectedChip.getAttribute("data-minutes"), 10) : 60;
 
-        // Verify Geolocation support
-        if (!navigator.geolocation) {
-            showToast("Geolocation is not supported on this device.", "error");
+        try {
+            const res = await apiRequest("/api/invitations", {
+                method: "POST",
+                body: JSON.stringify({ label, durationMinutes })
+            });
+            if (res.ok && res.data.success) {
+                showToast(`Invitation ${res.data.invitation.code} generated`);
+                document.getElementById("invite-label-input").value = "";
+                await loadInvitations();
+                loadStatus();
+            }
+        } catch {
+            showToast("Failed to create invitation", "error");
+        }
+    }
+
+    async function loadInvitations() {
+        try {
+            const res = await apiRequest("/api/invitations");
+            if (!res.ok) return;
+            state.invitations = res.data.invitations || [];
+            renderInvitationsList();
+        } catch {}
+    }
+
+    function renderInvitationsList() {
+        const container = document.getElementById("invitations-list");
+        if (!container) return;
+
+        if (state.invitations.length === 0) {
+            container.innerHTML = `<div class="cyber-card mono" style="text-align: center; font-size: 0.78rem; color: var(--text-muted);">NO INVITATIONS ISSUED</div>`;
             return;
         }
 
+        container.innerHTML = "";
+        state.invitations.forEach((inv) => {
+            const fullUrl = `${getPublicShareBaseUrl()}${inv.sharePath}`;
+            const pillClass = inv.status === "authorized" ? "online" : (inv.status === "pending" ? "warn" : "error");
+            const card = document.createElement("div");
+            card.className = "cyber-card";
+            card.innerHTML = `
+                <div class="card-header-row" style="margin-bottom: 8px;">
+                    <div class="mono" style="font-size: 0.84rem; font-weight: 700;">${escapeHtml(inv.label)}</div>
+                    <span class="status-pill ${pillClass}">${inv.status.toUpperCase()}</span>
+                </div>
+                <div class="url-readout" style="font-size: 0.72rem;">${escapeHtml(fullUrl)}</div>
+                <div class="mono" style="font-size: 0.68rem; color: var(--text-muted); margin-bottom: 10px;">
+                    CREATED: ${new Date(inv.createdAt).toLocaleTimeString()} •
+                    EXPIRES: ${inv.expiresAt ? new Date(inv.expiresAt).toLocaleTimeString() : "UNLIMITED"}
+                </div>
+                <div style="display: flex; gap: 6px;">
+                    <button class="btn btn-ghost btn-sm btn-copy-inv" data-url="${escapeHtml(fullUrl)}" style="flex: 1;">COPY</button>
+                    <button class="btn btn-mint btn-sm btn-share-inv" data-url="${escapeHtml(fullUrl)}" data-label="${escapeHtml(inv.label)}" style="flex: 1;">SHARE</button>
+                    ${inv.status !== "revoked" ? `<button class="btn btn-danger btn-sm btn-revoke-inv" data-id="${inv.id}">REVOKE</button>` : ""}
+                </div>
+            `;
+            container.appendChild(card);
+        });
+
+        container.querySelectorAll(".btn-copy-inv").forEach((b) => {
+            b.addEventListener("click", () => copyText(b.getAttribute("data-url"), "Invitation link copied"));
+        });
+        container.querySelectorAll(".btn-share-inv").forEach((b) => {
+            b.addEventListener("click", () => nativeShare(b.getAttribute("data-label"), b.getAttribute("data-url")));
+        });
+        container.querySelectorAll(".btn-revoke-inv").forEach((b) => {
+            b.addEventListener("click", async () => {
+                await apiRequest(`/api/invitations/${b.getAttribute("data-id")}`, { method: "DELETE" });
+                showToast("Invitation revoked", "warning");
+                loadInvitations();
+                loadSessions();
+            });
+        });
+    }
+
+    // ==================== SELF DEVICE SHARING ====================
+    async function startSelfSharing() {
+        if (!navigator.geolocation) {
+            showToast("Geolocation unavailable on device", "error");
+            return;
+        }
         try {
             const res = await apiRequest("/api/share/start", {
                 method: "POST",
-                body: JSON.stringify({ deviceName, durationMinutes })
+                body: JSON.stringify({ deviceName: "Command Device", durationMinutes: 60 })
             });
-
-            if (!res.ok || !res.data.success) {
-                showToast("Could not initiate location session.", "error");
-                return;
-            }
-
-            state.activeSharing = {
-                sessionId: res.data.sessionId,
-                sessionToken: res.data.sessionToken,
-                shareCode: res.data.shareCode,
-                deviceName: res.data.deviceName,
-                expiresAt: res.data.expiresAt,
-                durationMinutes
-            };
-
+            if (!res.ok) return;
+            state.activeSharing = { sessionId: res.data.sessionId, sessionToken: res.data.sessionToken };
             localStorage.setItem("livetracker_active_sharing", JSON.stringify(state.activeSharing));
-
-            activateSharingUI();
-            beginGeolocationTransmission();
-            showToast("Location sharing active");
-            loadDashboardData();
+            restoreSelfSharing();
+            showToast("Foreground GPS sharing active");
+            loadSessions();
         } catch {
-            showToast("Network error starting session", "error");
+            showToast("Failed to start sharing", "error");
         }
     }
 
-    function beginGeolocationTransmission() {
-        if (!navigator.geolocation || !state.activeSharing) return;
+    function restoreSelfSharing() {
+        document.getElementById("self-share-badge").className = "status-pill online";
+        document.getElementById("self-share-badge").textContent = "TRANSMITTING";
+        document.getElementById("self-share-coords").style.display = "block";
+        document.getElementById("btn-self-share-start").style.display = "none";
+        document.getElementById("btn-self-share-stop").style.display = "inline-flex";
 
-        // Clear existing watch
-        if (state.sharingWatchId) {
-            navigator.geolocation.clearWatch(state.sharingWatchId);
-        }
-
+        if (state.sharingWatchId) navigator.geolocation.clearWatch(state.sharingWatchId);
         state.sharingWatchId = navigator.geolocation.watchPosition(
-            (pos) => {
-                transmitCoordinates(pos.coords);
+            async (pos) => {
+                const { latitude, longitude, accuracy, speed } = pos.coords;
+                document.getElementById("self-share-coords").textContent = `LAT: ${latitude.toFixed(6)} | LNG: ${longitude.toFixed(6)}`;
+                if (!state.activeSharing) return;
+                await apiRequest("/api/share/location", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        sessionToken: state.activeSharing.sessionToken,
+                        lat: latitude,
+                        lng: longitude,
+                        accuracy,
+                        speed
+                    })
+                }).catch(() => {});
             },
-            (err) => {
-                console.warn("Location error:", err);
-                showToast("Please allow GPS location access to share location.", "error");
-            },
-            {
-                enableHighAccuracy: true,
-                maximumAge: 3000,
-                timeout: 10000
-            }
+            () => showToast("GPS permission denied or disabled", "error"),
+            { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
         );
     }
 
-    async function transmitCoordinates(coords) {
-        if (!state.activeSharing) return;
-
-        const lat = coords.latitude;
-        const lng = coords.longitude;
-        const accuracy = coords.accuracy;
-        const speed = coords.speed;
-
-        // Update local UI
-        document.getElementById("active-share-lat").textContent = lat.toFixed(6);
-        document.getElementById("active-share-lng").textContent = lng.toFixed(6);
-
-        try {
-            await apiRequest("/api/share/location", {
-                method: "POST",
-                body: JSON.stringify({
-                    sessionToken: state.activeSharing.sessionToken,
-                    lat,
-                    lng,
-                    accuracy,
-                    speed
-                })
-            });
-        } catch (err) {
-            console.warn("Failed to transmit coordinates:", err);
-        }
-    }
-
-    async function stopTransparentSharing() {
-        if (state.sharingWatchId) {
+    async function stopSelfSharing() {
+        if (state.sharingWatchId !== null) {
             navigator.geolocation.clearWatch(state.sharingWatchId);
             state.sharingWatchId = null;
         }
-
         if (state.activeSharing) {
-            try {
-                await apiRequest("/api/share/stop", {
-                    method: "POST",
-                    body: JSON.stringify({ sessionToken: state.activeSharing.sessionToken })
-                });
-            } catch (err) {
-                console.warn("Stop request failed:", err);
-            }
+            await apiRequest("/api/share/stop", {
+                method: "POST",
+                body: JSON.stringify({ sessionToken: state.activeSharing.sessionToken })
+            }).catch(() => {});
         }
-
         state.activeSharing = null;
         localStorage.removeItem("livetracker_active_sharing");
 
-        deactivateSharingUI();
-        showToast("Location sharing stopped");
-        loadDashboardData();
+        document.getElementById("self-share-badge").className = "status-pill warn";
+        document.getElementById("self-share-badge").textContent = "INACTIVE";
+        document.getElementById("self-share-coords").style.display = "none";
+        document.getElementById("btn-self-share-start").style.display = "inline-flex";
+        document.getElementById("btn-self-share-stop").style.display = "none";
+        showToast("Self-sharing stopped", "warning");
+        loadSessions();
     }
 
-    function restoreActiveSharing() {
-        if (!state.activeSharing) return;
+    // ==================== SYSTEM TERMINAL LOGS ====================
+    async function loadSystemLogs() {
+        try {
+            const res = await apiRequest("/api/logs");
+            if (!res.ok) return;
+            state.logs = res.data.logs || [];
+            renderLogs();
+        } catch {}
+    }
 
-        if (state.activeSharing.expiresAt && new Date() > new Date(state.activeSharing.expiresAt)) {
-            stopTransparentSharing();
-            return;
+    function appendLogEntry(entry) {
+        state.logs.push(entry);
+        if (state.logs.length > 120) state.logs.shift();
+        renderLogs();
+    }
+
+    function renderLogs() {
+        const feed = document.getElementById("system-terminal-feed");
+        const mini = document.getElementById("mini-terminal-body");
+        if (!feed) return;
+
+        const html = state.logs.map((l) => {
+            const t = new Date(l.timestamp).toLocaleTimeString([], { hour12: false });
+            return `<div class="log-row"><span class="log-time">[${t}]</span><span class="log-src">[${escapeHtml(l.source)}]</span><span class="log-lvl-${l.level}">${escapeHtml(l.message)}</span></div>`;
+        }).join("");
+
+        feed.innerHTML = html || `<div class="log-row"><span class="log-lvl-INFO">[SYS] No recorded events yet.</span></div>`;
+        if (mini) {
+            mini.innerHTML = state.logs.slice(-6).map((l) => {
+                const t = new Date(l.timestamp).toLocaleTimeString([], { hour12: false });
+                return `<div class="log-row"><span class="log-time">[${t}]</span><span class="log-lvl-${l.level}">${escapeHtml(l.message)}</span></div>`;
+            }).join("");
         }
 
-        activateSharingUI();
-        beginGeolocationTransmission();
-    }
-
-    function activateSharingUI() {
-        const configCard = document.getElementById("share-config-card");
-        const activePanel = document.getElementById("share-active-panel");
-        const homeBanner = document.getElementById("home-active-sharing-card");
-
-        if (configCard) configCard.style.display = "none";
-        if (activePanel) activePanel.style.display = "block";
-        if (homeBanner) homeBanner.style.display = "block";
-
-        if (state.activeSharing) {
-            document.getElementById("active-share-device-name").textContent = state.activeSharing.deviceName;
-            document.getElementById("active-share-code").textContent = state.activeSharing.shareCode;
-            document.getElementById("home-sharing-details").textContent = `Code: ${state.activeSharing.shareCode} • Transmitting live GPS`;
+        if (document.getElementById("chk-autoscroll")?.checked) {
+            feed.scrollTop = feed.scrollHeight;
         }
     }
 
-    function deactivateSharingUI() {
-        const configCard = document.getElementById("share-config-card");
-        const activePanel = document.getElementById("share-active-panel");
-        const homeBanner = document.getElementById("home-active-sharing-card");
-
-        if (configCard) configCard.style.display = "block";
-        if (activePanel) activePanel.style.display = "none";
-        if (homeBanner) homeBanner.style.display = "none";
-    }
-
-    // ==================== SETTINGS & CONNECTIVITY ====================
-    function initSettings() {
-        const serverInput = document.getElementById("settings-server-url");
-        if (serverInput) {
-            serverInput.value = state.serverUrl || "";
-        }
+    // ==================== CONFIG & SETTINGS ====================
+    function initConfigTab() {
+        const urlInput = document.getElementById("settings-server-url");
+        if (urlInput) urlInput.value = state.serverUrl || "";
 
         document.getElementById("btn-save-server-url")?.addEventListener("click", () => {
-            const url = serverInput.value.trim();
+            const url = urlInput.value.trim();
             state.serverUrl = url;
             localStorage.setItem("livetracker_server_url", url);
-            showToast("Server URL saved");
+            showToast("Gateway URL saved");
             initSocketConnection();
-            loadDashboardData();
+            loadAllData();
         });
 
         document.getElementById("btn-test-server-url")?.addEventListener("click", async () => {
+            const t0 = performance.now();
             try {
                 const res = await apiRequest("/api/status");
-                if (res.ok) {
-                    showToast(`Connected: ${res.data.appName} v${res.data.version}`);
-                } else {
-                    showToast("Server returned an error", "error");
-                }
+                const ms = Math.round(performance.now() - t0);
+                if (res.ok) showToast(`Ping OK (${ms}ms)`);
+                else showToast("Gateway returned error", "error");
             } catch {
-                showToast("Connection failed. Check IP/URL.", "error");
+                showToast("Gateway unreachable", "error");
             }
+        });
+
+        const scanBtn = document.getElementById("btn-toggle-scanlines");
+        scanBtn?.addEventListener("click", () => {
+            const disabled = document.body.classList.toggle("no-scanlines");
+            scanBtn.textContent = disabled ? "DISABLED" : "ENABLED";
         });
 
         document.getElementById("btn-request-permission")?.addEventListener("click", () => {
-            if (navigator.permissions && navigator.permissions.query) {
-                navigator.permissions.query({ name: "geolocation" }).then((status) => {
-                    document.getElementById("permission-status-text").textContent = `Status: ${status.state.toUpperCase()}`;
-                    showToast(`Location Permission: ${status.state}`);
-                }).catch(() => {
-                    requestGeolocationSample();
-                });
-            } else {
-                requestGeolocationSample();
-            }
+            navigator.geolocation.getCurrentPosition(
+                () => {
+                    document.getElementById("permission-status-text").textContent = "STATUS: GRANTED";
+                    showToast("GPS access granted");
+                },
+                () => {
+                    document.getElementById("permission-status-text").textContent = "STATUS: DENIED";
+                    showToast("GPS access denied", "error");
+                }
+            );
         });
 
-        document.getElementById("btn-stop-all-sharing")?.addEventListener("click", () => {
-            stopTransparentSharing();
+        document.getElementById("btn-stop-all-sharing")?.addEventListener("click", stopSelfSharing);
+
+        document.getElementById("btn-toggle-mini-term")?.addEventListener("click", () => {
+            const body = document.getElementById("mini-terminal-body");
+            const lbl = document.getElementById("mini-term-toggle-label");
+            const hidden = body.style.display === "none";
+            body.style.display = hidden ? "block" : "none";
+            lbl.textContent = hidden ? "[ COLLAPSE ]" : "[ EXPAND ]";
         });
+
+        document.getElementById("btn-clear-logs")?.addEventListener("click", async () => {
+            await apiRequest("/api/logs", { method: "DELETE" }).catch(() => {});
+            loadSystemLogs();
+        });
+
+        document.getElementById("btn-refresh-cmd")?.addEventListener("click", loadAllData);
     }
 
-    function requestGeolocationSample() {
-        navigator.geolocation.getCurrentPosition(
-            () => {
-                document.getElementById("permission-status-text").textContent = "Status: GRANTED";
-                showToast("Location permission granted");
-            },
-            () => {
-                document.getElementById("permission-status-text").textContent = "Status: DENIED";
-                showToast("Location permission denied", "error");
-            }
-        );
-    }
-
-    // ==================== REAL-TIME WEBSOCKET (SOCKET.IO) ====================
+    // ==================== SOCKET.IO (AUTHENTICATED) ====================
     function initSocketConnection() {
-        if (state.socket) {
-            state.socket.disconnect();
-        }
+        if (!state.token) return;
+        if (state.socket) state.socket.disconnect();
 
-        const baseUrl = getServerUrl();
-        state.socket = io(baseUrl, {
+        state.socket = io(getServerUrl(), {
+            auth: { token: state.token },
             transports: ["websocket", "polling"],
-            reconnectionAttempts: 10,
-            timeout: 10000
+            reconnectionAttempts: 10
         });
 
         state.socket.on("connect", () => {
-            console.log("[LiveTracker] WebSocket connected to:", baseUrl);
-            document.getElementById("home-server-badge").textContent = "Connected";
+            document.getElementById("cmd-conn-pill").className = "status-pill online";
+            document.getElementById("cmd-conn-text").textContent = "ONLINE";
         });
 
         state.socket.on("disconnect", () => {
-            console.log("[LiveTracker] WebSocket disconnected");
-            document.getElementById("home-server-badge").textContent = "Reconnecting...";
+            document.getElementById("cmd-conn-pill").className = "status-pill warn";
+            document.getElementById("cmd-conn-text").textContent = "RECONNECTING";
         });
 
-        // Event: New location ping arrived
-        state.socket.on("session:location", (data) => {
-            if (state.sessions[data.id]) {
-                const session = state.sessions[data.id];
-                session.lat = data.lat;
-                session.lng = data.lng;
-                session.accuracy = data.accuracy;
-                session.speed = data.speed;
-                session.lastUpdated = data.lastUpdated;
-                session.status = "active";
-            } else {
-                state.sessions[data.id] = data;
-            }
+        state.socket.on("gateway:ready", (data) => {
+            state.gatewayUrl = data.remoteURL || "";
+            state.tunnelActive = Boolean(state.gatewayUrl);
+            loadStatus();
+        });
 
-            renderHomeDashboard();
+        state.socket.on("session:created", (s) => {
+            state.sessions[s.id] = s;
+            renderCommandSessions();
+        });
+
+        state.socket.on("session:location", (d) => {
+            state.sessions[d.id] = { ...(state.sessions[d.id] || {}), ...d, status: "active" };
+            renderCommandSessions();
             updateMapMarkers();
-
-            // If selected device received update, refresh bottom sheet
-            if (state.selectedDeviceId === data.id) {
-                selectDeviceForMap(data.id);
+            if (state.selectedDeviceId === d.id) {
+                updateRadarSheet(state.sessions[d.id]);
+                if (state.followTarget && state.map) {
+                    state.map.panTo([d.lat, d.lng], { animate: true });
+                }
             }
         });
 
-        state.socket.on("session:created", (newSession) => {
-            state.sessions[newSession.id] = newSession;
-            renderHomeDashboard();
-            renderDevicesTab();
+        state.socket.on("session:stopped", (d) => {
+            if (state.sessions[d.id]) state.sessions[d.id].status = "stopped";
+            renderCommandSessions();
+            if (state.selectedDeviceId === d.id) updateRadarSheet(state.sessions[d.id]);
         });
 
-        state.socket.on("session:stopped", (data) => {
-            if (state.sessions[data.id]) {
-                state.sessions[data.id].status = "stopped";
-                renderHomeDashboard();
-                renderDevicesTab();
-            }
+        state.socket.on("session:expired", (d) => {
+            if (state.sessions[d.id]) state.sessions[d.id].status = "expired";
+            renderCommandSessions();
         });
 
-        state.socket.on("session:deleted", (data) => {
-            delete state.sessions[data.id];
-            renderHomeDashboard();
-            renderDevicesTab();
-            removeMapMarker(data.id);
+        state.socket.on("session:deleted", (d) => {
+            delete state.sessions[d.id];
+            renderCommandSessions();
+            removeMapMarker(d.id);
         });
+
+        state.socket.on("invitation:created", () => loadInvitations());
+        state.socket.on("invitation:updated", () => loadInvitations());
+        state.socket.on("log:event", (entry) => appendLogEntry(entry));
     }
 
-    // ==================== UTILITIES ====================
-    function escapeHtml(text) {
-        if (!text) return "";
-        return String(text)
+    // ==================== HELPERS ====================
+    async function copyText(text, successMsg) {
+        try {
+            await navigator.clipboard.writeText(text);
+            showToast(successMsg);
+        } catch {
+            showToast("Copy unavailable — select text manually", "warning");
+        }
+    }
+
+    async function nativeShare(title, url) {
+        if (navigator.share) {
+            try {
+                await navigator.share({ title, text: `LiveTracker: ${title}`, url });
+                return;
+            } catch {}
+        }
+        copyText(url, "Link copied for sharing");
+    }
+
+    function escapeHtml(str) {
+        if (!str) return "";
+        return String(str)
             .replace(/&/g, "&amp;")
             .replace(/</g, "&lt;")
             .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;")
-            .replace(/'/g, "&#039;");
+            .replace(/"/g, "&quot;");
     }
 
-    // ==================== APP INITIALIZATION ====================
+    // ==================== LIFECYCLE & BOOT ====================
+    document.addEventListener("visibilitychange", () => {
+        document.body.classList.toggle("animations-paused", document.hidden);
+    });
+
     document.addEventListener("DOMContentLoaded", () => {
-        initTheme();
         initNavigation();
-        initAuthForm();
-        initLocationSharing();
-        initSettings();
-
-        // Refresh buttons
-        document.getElementById("btn-refresh-home")?.addEventListener("click", loadDashboardData);
-
-        // Search & Filter listeners
-        document.getElementById("device-search-input")?.addEventListener("input", renderDevicesTab);
-        document.querySelectorAll(".device-filter-btn").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                document.querySelectorAll(".device-filter-btn").forEach((b) => b.classList.remove("active"));
-                btn.classList.add("active");
-                renderDevicesTab();
-            });
-        });
-
-        // Splash screen fade out after 1.4 seconds
-        setTimeout(() => {
-            const splash = document.getElementById("splash-screen");
-            if (splash) splash.classList.add("hidden");
-        }, 1400);
-
-        // Check authentication and start socket
-        checkAuthStatus();
-        initSocketConnection();
+        initAuthTerminal();
+        initLinksTab();
+        initConfigTab();
+        runInitializationSequence();
     });
 })();

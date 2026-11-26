@@ -5,6 +5,7 @@ const express = require("express");
 const http = require("http");
 const path = require("path");
 const config = require("./config");
+const { router, verifyTokenString, recordLog } = require("./router");
 
 const app = express();
 const server = http.createServer(app);
@@ -55,21 +56,25 @@ const frontendDir = path.join(__dirname, "../frontend");
 app.use(express.static(frontendDir));
 
 // Mount routes
-app.use("/", require("./router"));
+app.use("/", router);
 
-// Real-time Socket.IO connection handling
+// Authenticate Socket.IO connections for admin telemetry
+io.use((socket, next) => {
+    const token = socket.handshake.auth && socket.handshake.auth.token;
+    const session = verifyTokenString(token);
+    if (!session) {
+        return next(new Error("UNAUTHORIZED"));
+    }
+    socket.user = session;
+    next();
+});
+
 io.on("connection", (socket) => {
-    // Client can optionally join a specific session room
-    socket.on("join-session", (sessionId) => {
-        if (sessionId) {
-            socket.join(`session:${sessionId}`);
-        }
-    });
+    socket.join("admins");
+    recordLog("INFO", "SOCKET", `Command console connected (${socket.user.username})`);
 
-    socket.on("leave-session", (sessionId) => {
-        if (sessionId) {
-            socket.leave(`session:${sessionId}`);
-        }
+    socket.on("disconnect", () => {
+        recordLog("INFO", "SOCKET", `Command console disconnected`);
     });
 });
 
@@ -80,6 +85,7 @@ server.listen(PORT, async () => {
     console.log(`LiveTracker v${config.version} - Designed by ${config.developer}`);
     console.log(`Local Server:  ${localURL}`);
     console.log(`======================================================\n`);
+    recordLog("INFO", "SYSTEM", `Server listening on port ${PORT}`);
 
     try {
         const tunnelProcess = await cloudflaredTunnel({
@@ -88,7 +94,10 @@ server.listen(PORT, async () => {
         });
         global.remoteURL = await tunnelProcess.url;
         console.log(`Cloudflare Remote Tunnel: ${global.remoteURL}\n`);
+        recordLog("SUCCESS", "GATEWAY", "Cloudflare HTTP/2 Gateway online");
+        io.to("admins").emit("gateway:ready", { remoteURL: global.remoteURL });
     } catch (err) {
         console.log(`[Notice] Running in local network mode (${localURL})`);
+        recordLog("WARNING", "GATEWAY", "Cloudflare tunnel unavailable; operating in local mode");
     }
 });
