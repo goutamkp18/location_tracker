@@ -409,6 +409,26 @@
                 <button id="btn-stop-all-sharing" class="btn btn-danger btn-sm" style="width: 100%;">HALT LOCAL SHARING SESSION</button>
             </div>
 
+            <!-- Isolated Synthetic Test Preview (collapsed by default, strictly client-side) -->
+            <div class="cyber-card">
+                <div class="card-header-row" style="margin-bottom: 6px; cursor: pointer;" id="btn-toggle-synthetic-preview">
+                    <span class="card-heading">SYNTHETIC DEMO PREVIEW</span>
+                    <span class="mono" style="font-size: 0.7rem; color: var(--warning);" id="synthetic-toggle-label">[ EXPAND ]</span>
+                </div>
+                <div id="synthetic-preview-body" style="display: none; padding-top: 8px;">
+                    <div class="mono" style="font-size: 0.7rem; color: var(--warning); margin-bottom: 10px;">
+                        [SYNTHETIC DEMO — NOT A REAL DEVICE] Client-side UI preview only; isolated from /api/sessions &amp; live GPS.
+                    </div>
+                    <div class="mono" id="synthetic-preview-data" style="font-size: 0.72rem; line-height: 1.5; padding: 10px; border: 1px dashed rgba(255,176,0,0.45); border-radius: 8px; margin-bottom: 10px;">
+                        NICKNAME: DemoParticipant_01<br>
+                        SIM ADDRESS: 148 MG Road, Bengaluru 560001 (SIMULATED)<br>
+                        SIM COORDS: 12.9716, 77.5946<br>
+                        TIMESTAMP: <span id="synthetic-preview-ts">--</span>
+                    </div>
+                    <button id="btn-toggle-synthetic-marker" class="btn btn-ghost btn-sm" style="width: 100%; border-color: var(--warning); color: var(--warning);">PLOT SYNTHETIC TEST MARKER ON MAP</button>
+                </div>
+            </div>
+
             <!-- Account -->
             <div class="cyber-card">
                 <div class="card-header-row">

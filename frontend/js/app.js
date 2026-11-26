@@ -929,6 +929,49 @@
         });
 
         document.getElementById("btn-refresh-cmd")?.addEventListener("click", loadAllData);
+
+        // Isolated client-side Synthetic Test Preview (zero network/API contact)
+        let syntheticMarker = null;
+        document.getElementById("btn-toggle-synthetic-preview")?.addEventListener("click", () => {
+            const body = document.getElementById("synthetic-preview-body");
+            const lbl = document.getElementById("synthetic-toggle-label");
+            const ts = document.getElementById("synthetic-preview-ts");
+            if (!body || !lbl) return;
+            const hidden = body.style.display === "none";
+            body.style.display = hidden ? "block" : "none";
+            lbl.textContent = hidden ? "[ COLLAPSE ]" : "[ EXPAND ]";
+            if (hidden && ts) ts.textContent = new Date().toISOString();
+        });
+
+        document.getElementById("btn-toggle-synthetic-marker")?.addEventListener("click", () => {
+            const btn = document.getElementById("btn-toggle-synthetic-marker");
+            const ts = document.getElementById("synthetic-preview-ts");
+            if (ts) ts.textContent = new Date().toISOString();
+            if (typeof L === "undefined" || !state.map) {
+                showToast("Open RADAR tab once to initialize map for synthetic marker", "warning");
+                return;
+            }
+            if (syntheticMarker) {
+                state.map.removeLayer(syntheticMarker);
+                syntheticMarker = null;
+                if (btn) btn.textContent = "PLOT SYNTHETIC TEST MARKER ON MAP";
+                showToast("Synthetic demo marker removed", "warning");
+                return;
+            }
+            syntheticMarker = L.circleMarker([12.9716, 77.5946], {
+                radius: 10,
+                color: "#FFB000",
+                dashArray: "4 4",
+                weight: 2,
+                fillColor: "#FFB000",
+                fillOpacity: 0.25
+            })
+                .bindPopup("<strong>[SYNTHETIC DEMO] DemoParticipant_01</strong><br>148 MG Road, Bengaluru (Simulated)<br>NOT A REAL DEVICE")
+                .addTo(state.map);
+            state.map.setView([12.9716, 77.5946], 13);
+            if (btn) btn.textContent = "CLEAR SYNTHETIC TEST MARKER";
+            showToast("Synthetic demo marker plotted (client-side only)");
+        });
     }
 
     // ==================== SOCKET.IO (AUTHENTICATED) ====================

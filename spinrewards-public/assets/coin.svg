@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+  <defs>
+    <radialGradient id="coin-rim" cx="32%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="35%" stop-color="#FBBF24"/>
+      <stop offset="80%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#926A0B"/>
+    </radialGradient>
+    <radialGradient id="coin-face" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="50%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#B48312"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="42" cy="43" rx="34" ry="34" fill="#926A0B"/>
+  <circle cx="40" cy="40" r="34" fill="url(#coin-rim)" stroke="#FEF3C7" stroke-width="1.5"/>
+  <circle cx="40" cy="40" r="27" fill="url(#coin-face)" stroke="#926A0B" stroke-width="1.6" stroke-dasharray="3 2"/>
+  <path d="M31 27 H49 M31 35 H47 M31 27 C42 27 42 41 31 41 L48 55" stroke="#78350F" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M20 22 C26 14 38 11 49 15" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

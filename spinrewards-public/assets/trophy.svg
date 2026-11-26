@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="tr-gold" x1="25" y1="14" x2="95" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="35%" stop-color="#FBBF24"/>
+      <stop offset="80%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#926A0B"/>
+    </linearGradient>
+    <linearGradient id="tr-base" x1="36" y1="88" x2="84" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#4C1D95"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="60" cy="110" rx="34" ry="5.5" fill="#4C1D95" fill-opacity="0.22"/>
+  <!-- Left & Right Handles -->
+  <path d="M32 24 H18 C14 24 14 48 28 52 L35 53" stroke="url(#tr-gold)" stroke-width="6" stroke-linecap="round"/>
+  <path d="M88 24 H102 C106 24 106 48 92 52 L85 53" stroke="url(#tr-gold)" stroke-width="6" stroke-linecap="round"/>
+  <!-- Cup Body -->
+  <path d="M30 18 H90 L84 54 C81 69 72 76 60 76 C48 76 39 69 36 54 L30 18 Z" fill="url(#tr-gold)" stroke="#B48312" stroke-width="1.5"/>
+  <!-- Specular Highlight -->
+  <path d="M40 24 L43 52 C44 58 47 64 52 67" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Star Emblem on Cup -->
+  <path d="M60 32 L63.5 39.2 L71.4 40.3 L65.7 45.8 L67 53.6 L60 49.9 L53 53.6 L54.3 45.8 L48.6 40.3 L56.5 39.2 Z" fill="#4C1D95" fill-opacity="0.85"/>
+  <!-- Stem -->
+  <rect x="54" y="75" width="12" height="14" rx="2" fill="url(#tr-gold)"/>
+  <!-- Pedestal Base -->
+  <path d="M40 89 H80 L86 106 H34 L40 89 Z" fill="url(#tr-base)" stroke="#FBBF24" stroke-width="1.8"/>
+  <rect x="46" y="95" width="28" height="5" rx="2.5" fill="#FBBF24"/>
+</svg>

@@ -1,226 +1,752 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Location Sharing Consent — LiveTracker</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Location Sharing Request — LiveTracker</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&family=Space+Grotesk:wght@600;700&display=swap"
+        rel="stylesheet">
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --purple-primary: #7C3AED;
+            --purple-deep: #4C1D95;
+            --purple-royal: #9333EA;
+            --gold-accent: #FBBF24;
+            --gold-metallic: #D4AF37;
+            --bg-light: #F8F7FF;
+            --text-primary: #111827;
+            --text-secondary: #4B5563;
+            --success: #16A34A;
+            --error: #DC2626;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: #F8FAFC;
-            color: #0F172A;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
             min-height: 100vh;
+            color: var(--text-primary);
+            background:
+                radial-gradient(circle at 15% 15%, rgba(124, 58, 237, 0.28), transparent 45%),
+                radial-gradient(circle at 85% 85%, rgba(251, 191, 36, 0.24), transparent 45%),
+                linear-gradient(155deg, #2E1065 0%, #4C1D95 48%, #3B1578 100%);
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 20px;
+            padding: 18px;
         }
-        .consent-card {
+
+        .share-backdrop {
             width: 100%;
-            max-width: 420px;
-            background: #FFFFFF;
-            border: 1px solid #E2E8F0;
-            border-radius: 20px;
-            padding: 28px 24px;
-            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+            max-width: 520px;
         }
-        .icon-circle {
-            width: 56px;
-            height: 56px;
-            border-radius: 16px;
-            background: #EFF6FF;
-            color: #2563EB;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+
+        .glass-popup {
+            position: relative;
+            width: 100%;
+            border-radius: 24px;
+            padding: 26px 22px 24px;
+            background: linear-gradient(155deg, rgba(255, 255, 255, 0.9), rgba(248, 247, 255, 0.84));
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1.5px solid rgba(255, 255, 255, 0.85);
+            box-shadow: 0 28px 64px -14px rgba(17, 24, 39, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+            animation: popupSlideIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes popupSlideIn {
+            from {
+                opacity: 0;
+                transform: scale(0.94) translateY(12px);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+
+            .glass-popup,
+            .spin-loader {
+                animation: none !important;
+            }
+        }
+
+        .popup-top {
+            text-align: center;
             margin-bottom: 16px;
         }
-        h1 { font-size: 1.3rem; font-weight: 700; margin-bottom: 6px; }
-        .subtitle { font-size: 0.9rem; color: #475569; margin-bottom: 20px; }
-        .info-box {
-            background: #F1F5F9;
-            border-radius: 12px;
-            padding: 14px;
-            margin-bottom: 18px;
-            font-size: 0.85rem;
-            color: #334155;
+
+        .brand-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 12px;
         }
-        .info-box div { margin-bottom: 6px; }
-        .info-box div:last-child { margin-bottom: 0; }
-        label { display: block; font-size: 0.82rem; font-weight: 600; color: #334155; margin-bottom: 6px; }
-        input {
+
+        .shield-badge {
+            width: 54px;
+            height: 54px;
+            border-radius: 16px;
+            margin: 0 auto 10px;
+            background: linear-gradient(135deg, var(--purple-primary), var(--purple-royal));
+            color: var(--gold-accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 22px rgba(124, 58, 237, 0.3);
+        }
+
+        .shield-badge svg {
+            width: 28px;
+            height: 28px;
+        }
+
+        h1 {
+            font-family: 'Poppins', sans-serif;
+            font-size: 1.42rem;
+            font-weight: 700;
+            color: var(--purple-deep);
+            margin-bottom: 8px;
+        }
+
+        .notice-lead {
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        .meta-card {
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid rgba(124, 58, 237, 0.18);
+            border-radius: 16px;
+            padding: 14px;
+            margin: 16px 0;
+            font-size: 0.84rem;
+            display: grid;
+            gap: 8px;
+        }
+
+        .meta-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: baseline;
+        }
+
+        .meta-label {
+            color: var(--text-secondary);
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+
+        .meta-val {
+            color: var(--text-primary);
+            font-weight: 700;
+            text-align: right;
+            word-break: break-word;
+        }
+
+        .field-label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--purple-deep);
+            margin-bottom: 6px;
+        }
+
+        .text-input {
             width: 100%;
             min-height: 46px;
             padding: 10px 14px;
-            border-radius: 10px;
-            border: 1px solid #CBD5E1;
-            font-size: 0.95rem;
-            margin-bottom: 16px;
+            border-radius: 12px;
+            border: 1.5px solid rgba(124, 58, 237, 0.25);
+            background: rgba(255, 255, 255, 0.95);
+            font-family: inherit;
+            font-size: 0.92rem;
+            color: var(--text-primary);
+            margin-bottom: 12px;
+            outline: none;
         }
+
+        .text-input:focus {
+            border-color: var(--purple-primary);
+            box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.14);
+        }
+
+        .review-card {
+            background: #F4F1FF;
+            border: 1.5px dashed rgba(124, 58, 237, 0.38);
+            border-radius: 16px;
+            padding: 14px;
+            margin: 12px 0 14px;
+            font-size: 0.83rem;
+            display: none;
+        }
+
+        .review-head {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-weight: 700;
+            color: var(--purple-deep);
+            margin-bottom: 8px;
+        }
+
+        .review-grid {
+            display: grid;
+            gap: 6px;
+            color: var(--text-primary);
+        }
+
+        .mono {
+            font-family: 'Space Grotesk', monospace;
+            font-weight: 600;
+        }
+
         .btn {
             width: 100%;
             min-height: 48px;
             border: none;
-            border-radius: 12px;
-            font-size: 0.95rem;
+            border-radius: 14px;
+            font-family: 'Poppins', sans-serif;
+            font-size: 0.92rem;
             font-weight: 600;
             cursor: pointer;
-            transition: opacity 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 16px;
+            transition: transform 0.14s ease, opacity 0.14s ease, box-shadow 0.16s ease;
         }
-        .btn-primary { background: #2563EB; color: #FFFFFF; }
-        .btn-danger { background: #EF4444; color: #FFFFFF; margin-top: 12px; }
-        .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+        .btn:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        .btn:disabled {
+            opacity: 0.52;
+            cursor: not-allowed;
+        }
+
+        .btn svg {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+        }
+
+        .btn-detect {
+            background: #FFFFFF;
+            color: var(--purple-primary);
+            border: 1.5px solid rgba(124, 58, 237, 0.34);
+            margin-bottom: 10px;
+        }
+
+        .btn-confirm {
+            background: linear-gradient(135deg, var(--gold-accent), var(--gold-metallic));
+            color: #2E1065;
+            box-shadow: 0 10px 24px rgba(212, 175, 55, 0.32);
+        }
+
+        .btn-decline {
+            background: rgba(17, 24, 39, 0.06);
+            color: var(--text-primary);
+            border: 1px solid rgba(17, 24, 39, 0.12);
+        }
+
+        .btn-danger {
+            background: var(--error);
+            color: #FFFFFF;
+            margin-top: 12px;
+        }
+
+        .btn-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 4px;
+        }
+
+        @media (max-width: 460px) {
+            .btn-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .loading-row {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 12px;
+            margin-bottom: 10px;
+            border-radius: 12px;
+            background: rgba(124, 58, 237, 0.08);
+            color: var(--purple-primary);
+            font-size: 0.84rem;
+            font-weight: 600;
+        }
+
+        .spin-loader {
+            animation: spin360 1s linear infinite;
+        }
+
+        @keyframes spin360 {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .status-banner {
+            display: none;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 11px 13px;
+            border-radius: 12px;
+            font-size: 0.83rem;
+            line-height: 1.45;
+            margin-top: 12px;
+        }
+
+        .status-banner.error {
+            background: rgba(220, 38, 38, 0.1);
+            border: 1px solid rgba(220, 38, 38, 0.28);
+            color: #991B1B;
+        }
+
+        .status-banner.success {
+            background: rgba(22, 163, 74, 0.12);
+            border: 1px solid rgba(22, 163, 74, 0.28);
+            color: #166534;
+        }
+
+        .status-banner.warn {
+            background: rgba(245, 158, 11, 0.14);
+            border: 1px solid rgba(217, 119, 6, 0.35);
+            color: #92400E;
+        }
+
         .active-badge {
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
             background: #DCFCE7;
             color: #166534;
             font-size: 0.8rem;
-            font-weight: 600;
+            font-weight: 700;
             padding: 6px 12px;
             border-radius: 999px;
-            margin-bottom: 14px;
+            margin-bottom: 12px;
         }
-        .error-text { color: #DC2626; font-size: 0.9rem; margin-top: 10px; }
     </style>
 </head>
+
 <body>
-    <div class="consent-card">
-        <div class="icon-circle">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
-                <circle cx="12" cy="10" r="3"></circle>
-            </svg>
-        </div>
-
-        <h1 id="page-title">Location Sharing Request</h1>
-        <p id="page-subtitle" class="subtitle">Checking invitation details...</p>
-
-        <div id="invite-details" class="info-box" style="display: none;">
-            <div><strong>Purpose:</strong> <span id="detail-label">--</span></div>
-            <div><strong>Requested by:</strong> <span id="detail-owner">--</span></div>
-            <div><strong>Duration:</strong> <span id="detail-duration">--</span></div>
-            <div><strong>Shared Data:</strong> Live GPS Latitude, Longitude & Accuracy while active</div>
-        </div>
-
-        <div id="consent-form" style="display: none;">
-            <label for="device-name-input">Your Device Name</label>
-            <input type="text" id="device-name-input" placeholder="e.g. My Phone" value="Android Phone">
-            <button id="btn-accept-share" class="btn btn-primary">Accept & Share My Location</button>
-        </div>
-
-        <div id="active-panel" style="display: none; text-align: center;">
-            <span class="active-badge">Actively Sharing Location</span>
-            <p style="font-size: 0.85rem; color: #475569; margin-bottom: 12px;">
-                Your real-time GPS location is visible to the requester. You can stop sharing at any time.
-            </p>
-            <div class="info-box" style="text-align: left; font-family: monospace;">
-                <div>Latitude: <span id="live-lat">Acquiring GPS...</span></div>
-                <div>Longitude: <span id="live-lng">Acquiring GPS...</span></div>
+    <main class="share-backdrop">
+        <section class="glass-popup" aria-labelledby="page-title">
+            <div class="popup-top">
+                <div class="brand-row">
+                    <img src="/assets/logo-compact.svg" alt="SpinRewards Mark" style="width:32px;height:32px;">
+                    <span
+                        style="font-family:'Poppins',sans-serif;font-weight:700;font-size:0.9rem;color:var(--purple-primary);">LiveTracker
+                        Inline Consent</span>
+                </div>
+                <div class="shield-badge">
+                    <i data-lucide="shield-check"></i>
+                </div>
+                <h1 id="page-title">Location Sharing Request</h1>
+                <p id="page-subtitle" class="notice-lead">
+                    Your current GPS location and detected address will be shared with the identified LiveTracker
+                    administrator only if you confirm below.
+                </p>
             </div>
-            <button id="btn-stop-share" class="btn btn-danger">Stop Sharing Now</button>
-        </div>
 
-        <p id="error-msg" class="error-text" style="display: none;"></p>
-    </div>
+            <div id="invite-details" class="meta-card" style="display: none;">
+                <div class="meta-row">
+                    <span class="meta-label">Receiving Administrator</span>
+                    <span id="detail-owner" class="meta-val">--</span>
+                </div>
+                <div class="meta-row">
+                    <span class="meta-label">Purpose of Sharing</span>
+                    <span id="detail-label" class="meta-val">--</span>
+                </div>
+                <div class="meta-row">
+                    <span class="meta-label">Sharing Duration</span>
+                    <span id="detail-duration" class="meta-val">--</span>
+                </div>
+            </div>
 
+            <div id="consent-form" style="display: none;">
+                <label class="field-label" for="device-name-input">Device Label</label>
+                <input type="text" id="device-name-input" class="text-input" placeholder="e.g. My Phone"
+                    value="My Device" maxlength="40">
+
+                <button type="button" id="btn-detect-preview" class="btn btn-detect">
+                    <i data-lucide="map-pin"></i>
+                    <span>Detect &amp; Review My Location</span>
+                </button>
+
+                <div id="detect-loading" class="loading-row">
+                    <i data-lucide="loader-circle" class="spin-loader"></i>
+                    <span>Requesting GPS permission &amp; resolving address...</span>
+                </div>
+
+                <div id="detected-preview-box" class="review-card">
+                    <div class="review-head">
+                        <i data-lucide="map-pin" style="width:17px;height:17px;color:var(--purple-primary);"></i>
+                        <span>Review Detected Details (Not Sent Yet)</span>
+                    </div>
+                    <div class="review-grid">
+                        <div><strong>Detected Address:</strong> <span id="preview-address">--</span></div>
+                        <div><strong>Lat / Lng:</strong> <span id="preview-coords" class="mono">--</span></div>
+                        <div><strong>GPS Accuracy:</strong> <span id="preview-accuracy" class="mono">--</span></div>
+                        <div><strong>Duration:</strong> <span id="preview-duration">--</span></div>
+                        <div><strong>Administrator:</strong> <span id="preview-admin">--</span></div>
+                    </div>
+                </div>
+
+                <div class="btn-row">
+                    <button type="button" id="btn-decline-share" class="btn btn-decline">
+                        <i data-lucide="x"></i>
+                        <span>Decline</span>
+                    </button>
+                    <button type="button" id="btn-confirm-share" class="btn btn-confirm" disabled>
+                        <i data-lucide="shield-check"></i>
+                        <span>Confirm &amp; Share</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="active-panel" style="display: none; text-align: center;">
+                <div class="active-badge">
+                    <i data-lucide="circle-check" style="width:15px;height:15px;"></i>
+                    <span>Server Confirmed &bull; Sharing Active</span>
+                </div>
+                <p style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:12px;">
+                    Live GPS updates are now shared with <strong id="active-admin-name">Administrator</strong>. You may
+                    stop anytime.
+                </p>
+                <div class="meta-card" style="text-align:left;">
+                    <div><strong>Address:</strong> <span id="live-address">--</span></div>
+                    <div><strong>Latitude:</strong> <span id="live-lat" class="mono">--</span></div>
+                    <div><strong>Longitude:</strong> <span id="live-lng" class="mono">--</span></div>
+                    <div><strong>GPS Accuracy:</strong> <span id="live-accuracy" class="mono">--</span></div>
+                </div>
+
+            </div>
+
+            <div id="declined-panel" style="display: none; text-align: center; padding-top: 8px;">
+                <p style="font-size:0.88rem;color:var(--text-secondary);margin-bottom:14px;">
+                    No GPS location was transmitted to any server. You can close this window or return to SpinRewards to
+                    spin normally.
+                </p>
+                <a href="/" class="btn btn-confirm" style="text-decoration:none;">
+                    <span>Return to SpinRewards</span>
+                </a>
+            </div>
+
+            <div id="status-banner" class="status-banner" role="alert">
+                <i data-lucide="alert-triangle" style="width:17px;height:17px;flex-shrink:0;margin-top:2px;"></i>
+                <span id="status-banner-text"></span>
+            </div>
+        </section>
+    </main>
+
+    <script src="/vendor/lucide.min.js"></script>
     <script>
         (function () {
             const pathParts = window.location.pathname.split("/").filter(Boolean);
-            const code = pathParts[pathParts.length - 1];
+            const rawCode = pathParts.length >= 2 && pathParts[0].toLowerCase() === "share" ? pathParts[1] : "";
+            const effectiveCode = rawCode || "VOLUNTARY";
+
             let sessionToken = null;
             let watchId = null;
+            let expiryTimer = null;
+            let expiresAtMs = null;
+            let reviewedLocation = null;
+            let inviteMeta = null;
+            let lastGeocodeAt = 0;
 
             const subtitle = document.getElementById("page-subtitle");
             const detailsBox = document.getElementById("invite-details");
             const consentForm = document.getElementById("consent-form");
             const activePanel = document.getElementById("active-panel");
-            const errorMsg = document.getElementById("error-msg");
+            const declinedPanel = document.getElementById("declined-panel");
+            const previewBox = document.getElementById("detected-preview-box");
+            const detectLoading = document.getElementById("detect-loading");
+            const detectBtn = document.getElementById("btn-detect-preview");
+            const confirmBtn = document.getElementById("btn-confirm-share");
+            const declineBtn = document.getElementById("btn-decline-share");
+            const bannerEl = document.getElementById("status-banner");
+            const bannerText = document.getElementById("status-banner-text");
 
-            async function loadInvitation() {
-                if (!code || code === "share") {
-                    subtitle.textContent = "No invitation code provided.";
-                    return;
+            function showBanner(type, message) {
+                bannerEl.className = `status-banner ${type}`;
+                bannerText.textContent = message;
+                bannerEl.style.display = "flex";
+            }
+
+            function hideBanner() {
+                bannerEl.style.display = "none";
+                bannerText.textContent = "";
+            }
+
+            function mapGeoError(err) {
+                if (!err) return "Unable to detect device GPS location.";
+                if (err.code === 1) {
+                    return "Location permission was denied. Allow location access in your browser/device settings to preview your location, or select Decline to return and spin normally.";
                 }
+                if (err.code === 2) {
+                    return "GPS signal is currently unavailable on this device. Ensure Location Services are enabled and try again.";
+                }
+                if (err.code === 3) {
+                    return "GPS detection timed out before a fix was obtained. Try again or move to a clearer reception area.";
+                }
+                return "Unable to obtain GPS coordinates from device.";
+            }
+
+            async function reverseGeocode(lat, lng) {
                 try {
-                    const res = await fetch(`/api/invitations/public/${encodeURIComponent(code)}`);
-                    const data = await res.json();
-                    if (!res.ok || !data.valid) {
-                        subtitle.textContent = data.message || "This invitation link is no longer valid.";
-                        return;
+                    const controller = new AbortController();
+                    const timer = setTimeout(() => controller.abort(), 6500);
+                    const res = await fetch(
+                        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`,
+                        { signal: controller.signal }
+                    );
+                    clearTimeout(timer);
+                    if (!res.ok) {
+                        return "Reverse-geocoding unavailable (coordinates captured accurately)";
                     }
-                    subtitle.textContent = "Review the details below before granting location access.";
-                    document.getElementById("detail-label").textContent = data.label;
-                    document.getElementById("detail-owner").textContent = data.requestedBy || "Administrator";
-                    document.getElementById("detail-duration").textContent = data.durationMinutes
-                        ? `${data.durationMinutes} minutes`
-                        : "Until you tap Stop Sharing";
-                    detailsBox.style.display = "block";
-                    consentForm.style.display = "block";
+                    const data = await res.json();
+                    return data.display_name || "Street address not listed (coordinates captured accurately)";
                 } catch {
-                    subtitle.textContent = "Unable to verify invitation link with server.";
+                    return "Reverse-geocoding failed or offline (coordinates captured accurately)";
                 }
             }
 
-            document.getElementById("btn-accept-share").addEventListener("click", async () => {
+            async function loadInvitation() {
+                try {
+                    const res = await fetch(`/api/invitations/public/${encodeURIComponent(effectiveCode)}`);
+                    const data = await res.json().catch(() => ({}));
+                    if (res.status === 410) {
+                        showBanner("error", data.message || "This location sharing invitation has expired or was revoked.");
+                        declinedPanel.style.display = "block";
+                        return;
+                    }
+                    if (!res.ok || !data.valid) {
+                        showBanner("error", data.message || "This location sharing invitation link is invalid.");
+                        declinedPanel.style.display = "block";
+                        return;
+                    }
+
+                    inviteMeta = {
+                        admin: data.requestedBy || "Administrator",
+                        purpose: data.label || "Authorized Location Sharing",
+                        duration: data.durationMinutes ? `${data.durationMinutes} minutes` : "Until you stop sharing",
+                        expiresAt: data.expiresAt || null
+                    };
+                    if (inviteMeta.expiresAt) {
+                        expiresAtMs = new Date(inviteMeta.expiresAt).getTime();
+                    }
+
+                    document.getElementById("detail-owner").textContent = inviteMeta.admin;
+                    document.getElementById("detail-label").textContent = inviteMeta.purpose;
+                    document.getElementById("detail-duration").textContent = inviteMeta.duration;
+                    document.getElementById("active-admin-name").textContent = inviteMeta.admin;
+
+                    detailsBox.style.display = "grid";
+                    consentForm.style.display = "block";
+                } catch {
+                    showBanner("error", "Network failure: could not reach the LiveTracker server to verify this invitation.");
+                }
+            }
+
+            detectBtn.addEventListener("click", () => {
+                hideBanner();
                 if (!navigator.geolocation) {
-                    errorMsg.textContent = "Geolocation is not supported by your browser.";
-                    errorMsg.style.display = "block";
+                    showBanner("error", "Device GPS/Geolocation is not supported by this browser.");
                     return;
                 }
-                const btn = document.getElementById("btn-accept-share");
-                btn.disabled = true;
-                btn.textContent = "Authorizing...";
-                errorMsg.style.display = "none";
+                detectBtn.disabled = true;
+                detectLoading.style.display = "flex";
+
+                navigator.geolocation.getCurrentPosition(
+                    async (pos) => {
+                        const { latitude, longitude, accuracy } = pos.coords;
+                        const accLabel = accuracy != null ? `±${Math.round(accuracy)} meters` : "Unknown";
+                        const coordsLabel = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+
+                        document.getElementById("preview-coords").textContent = coordsLabel;
+                        document.getElementById("preview-accuracy").textContent = accLabel;
+                        document.getElementById("preview-duration").textContent = inviteMeta.duration;
+                        document.getElementById("preview-admin").textContent = inviteMeta.admin;
+                        document.getElementById("preview-address").textContent = "Resolving street address...";
+                        previewBox.style.display = "block";
+
+                        const address = await reverseGeocode(latitude, longitude);
+                        document.getElementById("preview-address").textContent = address;
+
+                        reviewedLocation = { latitude, longitude, accuracy, address };
+                        detectLoading.style.display = "none";
+                        detectBtn.disabled = false;
+                        detectBtn.querySelector("span").textContent = "Re-Detect Location";
+                        confirmBtn.disabled = false;
+                    },
+                    (err) => {
+                        detectLoading.style.display = "none";
+                        detectBtn.disabled = false;
+                        showBanner("error", mapGeoError(err));
+                    },
+                    { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 }
+                );
+            });
+
+            confirmBtn.addEventListener("click", async () => {
+                hideBanner();
+                if (!reviewedLocation) {
+                    showBanner("warn", "Please select Detect & Review My Location first.");
+                    return;
+                }
+
+                confirmBtn.disabled = true;
+                declineBtn.disabled = true;
+                confirmBtn.querySelector("span").textContent = "Confirming...";
 
                 const deviceName = document.getElementById("device-name-input").value.trim() || "Shared Device";
 
                 try {
-                    const res = await fetch(`/api/invitations/public/${encodeURIComponent(code)}/authorize`, {
+                    const authRes = await fetch(`/api/invitations/public/${encodeURIComponent(effectiveCode)}/authorize`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ deviceName })
                     });
-                    const data = await res.json();
-                    if (!res.ok || !data.success) {
-                        throw new Error(data.message || "Authorization failed");
+                    const authData = await authRes.json().catch(() => ({}));
+                    if (authRes.status === 410 || authRes.status === 404) {
+                        consentForm.style.display = "none";
+                        declinedPanel.style.display = "block";
+                        showBanner("error", authData.message || "Invitation has expired or was revoked.");
+                        return;
                     }
-                    sessionToken = data.sessionToken;
+                    if (!authRes.ok || !authData.success || !authData.sessionToken) {
+                        throw new Error(authData.message || "Server rejected authorization.");
+                    }
+
+                    // Send initial reviewed coordinates and wait for explicit server confirmation BEFORE showing success
+                    const locRes = await fetch("/api/share/location", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            sessionToken: authData.sessionToken,
+                            lat: reviewedLocation.latitude,
+                            lng: reviewedLocation.longitude,
+                            accuracy: reviewedLocation.accuracy,
+                            speed: null
+                        })
+                    });
+                    const locData = await locRes.json().catch(() => ({}));
+                    if (!locRes.ok || !locData.success) {
+                        throw new Error(locData.message || "Server could not record initial location update.");
+                    }
+
+                    sessionToken = authData.sessionToken;
+                    if (authData.expiresAt) {
+                        expiresAtMs = new Date(authData.expiresAt).getTime();
+                    }
+
                     consentForm.style.display = "none";
                     activePanel.style.display = "block";
+                    document.getElementById("live-address").textContent = reviewedLocation.address;
+                    document.getElementById("live-lat").textContent = reviewedLocation.latitude.toFixed(6);
+                    document.getElementById("live-lng").textContent = reviewedLocation.longitude.toFixed(6);
+                    document.getElementById("live-accuracy").textContent =
+                        reviewedLocation.accuracy != null ? `±${Math.round(reviewedLocation.accuracy)}m` : "--";
+
                     startGpsWatch();
+                    if (expiresAtMs) {
+                        expiryTimer = setInterval(() => {
+                            if (Date.now() > expiresAtMs) {
+                                stopSharingLocal("Location sharing session has expired.");
+                            }
+                        }, 5000);
+                    }
                 } catch (err) {
-                    errorMsg.textContent = err.message;
-                    errorMsg.style.display = "block";
-                    btn.disabled = false;
-                    btn.textContent = "Accept & Share My Location";
+                    confirmBtn.disabled = false;
+                    declineBtn.disabled = false;
+                    confirmBtn.querySelector("span").textContent = "Confirm & Share";
+                    showBanner(
+                        "error",
+                        err.message === "Failed to fetch"
+                            ? "Network failure while connecting to the server. No location sharing is active."
+                            : err.message
+                    );
                 }
             });
 
+            declineBtn.addEventListener("click", () => {
+                hideBanner();
+                reviewedLocation = null;
+                consentForm.style.display = "none";
+                detailsBox.style.display = "none";
+                subtitle.textContent = "Location sharing request declined.";
+                declinedPanel.style.display = "block";
+                try { window.close(); } catch { }
+            });
+
+            async function pushLiveUpdate(lat, lng, accuracy, speed) {
+                if (!sessionToken) return;
+                try {
+                    const res = await fetch("/api/share/location", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ sessionToken, lat, lng, accuracy, speed })
+                    });
+                    if (res.status === 401 || res.status === 403 || res.status === 404 || res.status === 410) {
+                        const data = await res.json().catch(() => ({}));
+                        stopSharingLocal(data.message || "Sharing session expired or revoked by administrator.");
+                        return;
+                    }
+                    if (!res.ok) {
+                        showBanner("warn", "Temporary server error while updating location; retrying next reading.");
+                        return;
+                    }
+                    hideBanner();
+                } catch {
+                    showBanner("warn", "Network offline — live updates paused until connectivity returns.");
+                }
+            }
+
             function startGpsWatch() {
+                if (!navigator.geolocation) return;
                 watchId = navigator.geolocation.watchPosition(
                     async (pos) => {
                         const { latitude, longitude, accuracy, speed } = pos.coords;
                         document.getElementById("live-lat").textContent = latitude.toFixed(6);
                         document.getElementById("live-lng").textContent = longitude.toFixed(6);
-                        if (!sessionToken) return;
-                        try {
-                            const res = await fetch("/api/share/location", {
-                                method: "POST",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({ sessionToken, lat: latitude, lng: longitude, accuracy, speed })
-                            });
-                            if (res.status === 403 || res.status === 410) {
-                                stopSharingLocal("Session ended or expired.");
-                            }
-                        } catch {}
+                        document.getElementById("live-accuracy").textContent =
+                            accuracy != null ? `±${Math.round(accuracy)}m` : "--";
+
+                        const now = Date.now();
+                        if (now - lastGeocodeAt > 15000) {
+                            lastGeocodeAt = now;
+                            document.getElementById("live-address").textContent = await reverseGeocode(latitude, longitude);
+                        }
+                        await pushLiveUpdate(latitude, longitude, accuracy, speed);
                     },
-                    () => {
-                        errorMsg.textContent = "Please allow location permissions in your browser/device settings.";
-                        errorMsg.style.display = "block";
+                    (err) => {
+                        showBanner("warn", mapGeoError(err));
                     },
                     { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
                 );
@@ -231,21 +757,32 @@
                     navigator.geolocation.clearWatch(watchId);
                     watchId = null;
                 }
+                if (expiryTimer !== null) {
+                    clearInterval(expiryTimer);
+                    expiryTimer = null;
+                }
                 if (sessionToken) {
+                    const tok = sessionToken;
+                    sessionToken = null;
                     await fetch("/api/share/stop", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ sessionToken })
-                    }).catch(() => {});
-                    sessionToken = null;
+                        body: JSON.stringify({ sessionToken: tok })
+                    }).catch(() => { });
                 }
                 activePanel.style.display = "none";
-                subtitle.textContent = msg || "Location sharing stopped. No further data is being sent.";
+                subtitle.textContent = msg || "Location sharing stopped. No further updates are sent.";
+                declinedPanel.style.display = "block";
             }
 
             document.getElementById("btn-stop-share").addEventListener("click", () => stopSharingLocal());
+
+            if (window.lucide) {
+                window.lucide.createIcons({ attrs: { "stroke-width": 1.85 } });
+            }
             loadInvitation();
         })();
     </script>
 </body>
+
 </html>

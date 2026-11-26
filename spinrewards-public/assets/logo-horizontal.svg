@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 56" fill="none">
+  <defs>
+    <linearGradient id="sr-purple-grad" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9333EA"/>
+      <stop offset="55%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#4C1D95"/>
+    </linearGradient>
+    <linearGradient id="sr-gold-grad" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="45%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+  <!-- Compact Emblem -->
+  <g transform="translate(4, 4)">
+    <circle cx="24" cy="24" r="22" fill="url(#sr-purple-grad)" stroke="url(#sr-gold-grad)" stroke-width="2.5"/>
+    <!-- Wheel Slices -->
+    <path d="M24 24 L24 4 A20 20 0 0 1 38.14 9.86 Z" fill="#FBBF24" opacity="0.92"/>
+    <path d="M24 24 L44 24 A20 20 0 0 1 38.14 38.14 Z" fill="#FBBF24" opacity="0.92"/>
+    <path d="M24 24 L24 44 A20 20 0 0 1 9.86 38.14 Z" fill="#FBBF24" opacity="0.92"/>
+    <path d="M24 24 L4 24 A20 20 0 0 1 9.86 9.86 Z" fill="#FBBF24" opacity="0.92"/>
+    <!-- Center Coin Core -->
+    <circle cx="24" cy="24" r="9.5" fill="url(#sr-gold-grad)" stroke="#4C1D95" stroke-width="2"/>
+    <path d="M21 20 H27 M21 23 H26.5 M21 20 C25 20 25 25 21 25 L26.5 29" stroke="#4C1D95" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Top Pointer Pin -->
+    <path d="M24 0 L27.5 6.5 H20.5 Z" fill="#FBBF24" stroke="#4C1D95" stroke-width="1"/>
+  </g>
+  <!-- Wordmark -->
+  <text x="60" y="29" font-family="Poppins, Inter, sans-serif" font-weight="800" font-size="22" letter-spacing="-0.4" fill="#111827">
+    Spin<tspan fill="#7C3AED">Rewards</tspan>
+  </text>
+  <text x="61" y="44" font-family="Inter, sans-serif" font-weight="600" font-size="9.5" letter-spacing="1.6" fill="#6B7280">
+    REFER &amp; EARN DEMO
+  </text>
+</svg>

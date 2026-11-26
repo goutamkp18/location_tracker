@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>SpinRewards — Spin &amp; Win Interactive Demo</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&family=Space+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="/css/spinrewards.css">
+</head>
+
+<body>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Compact Header -->
+  <header class="sr-header">
+    <div class="container sr-nav-inner">
+      <a href="/" class="sr-brand" aria-label="SpinRewards Home">
+        <img src="/assets/logo-horizontal.svg" alt="SpinRewards Logo">
+      </a>
+
+      <div class="sr-nav-actions">
+        <button type="button" id="header-sharing-pill" class="header-share-pill" style="display:none;"
+          title="Stop active location sharing">
+          <i data-lucide="locate-fixed" style="width:14px;height:14px;"></i>
+          <span>Location Active &bull; Stop</span>
+        </button>
+
+        <button type="button" id="btn-sound-toggle" class="icon-btn" aria-label="Toggle sound effects"
+          title="Toggle Spin Audio">
+          <i data-lucide="volume-2" id="sound-icon"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Primary Spinning Wheel Screen -->
+  <main class="main-stage">
+    <div class="container wheel-hero-wrap">
+      <!-- Left: Spinning Wheel Stage (Primary Focal Point) -->
+      <section class="wheel-panel" aria-label="SpinRewards Interactive Spin Wheel">
+        <img src="/assets/coin.svg" alt="" class="floating-coin coin-tl" aria-hidden="true">
+        <img src="/assets/gift-box-3d.svg" alt="" class="floating-coin coin-tr" aria-hidden="true">
+        <img src="/assets/gift-box-3d.svg" alt="" class="floating-coin coin-bl" aria-hidden="true">
+        <img src="/assets/coin.svg" alt="" class="floating-coin coin-br" aria-hidden="true">
+
+        <div class="wheel-heading-bar">
+          <div class="wheel-kicker">
+            <i data-lucide="gift" style="width:14px;height:14px;"></i>
+            <span>Interactive Prize Wheel</span>
+          </div>
+          <h1 class="wheel-title">
+            Spin &amp; <span>Win</span>
+          </h1>
+          <p class="wheel-sub">
+            Try the simulated wheel for prizes up to <strong class="amount-font">&#8377;1,000</strong>.
+          </p>
+        </div>
+
+        <div class="wheel-frame">
+          <svg id="wheel-pointer" class="wheel-pointer" viewBox="0 0 44 5 2" fill="none" aria-hidden="true">
+            <path d="M22 50 L6 16 C3 9 8 2 16 2 H28 C36 2 41 9 38 16 L22 50 Z" fill="#FBBF24" stroke="#4C1D95"
+              stroke-width="2.5" />
+            <circle cx="22" cy="14" r="5" fill="#4C1D95" stroke="#FEF3C7" stroke-width="2" />
+          </svg>
+
+          <canvas id="spin-wheel-canvas" width="760" height="760"
+            aria-label="SpinRewards 8-segment prize wheel"></canvas>
+
+          <button type="button" id="btn-wheel-center" class="wheel-center-btn" aria-label="Spin the wheel">
+            <span>SPIN</span>
+          </button>
+        </div>
+
+        <button type="button" id="btn-spin-now" class="btn btn-gold spin-cta-primary">
+          <i data-lucide="rotate-cw"></i>
+          <span>Spin Now</span>
+          <i data-lucide="arrow-right"></i>
+        </button>
+      </section>
+
+      <!-- Right: Compact Campaign Rules & Exact Probabilities -->
+      <aside class="rules-card" aria-label="Campaign Rules and Winning Probabilities">
+        <div class="rules-card-head">
+          <h2>
+            <i data-lucide="shield-check" style="color:var(--purple-primary);width:20px;height:20px;"></i>
+            <span>Campaign Rules &amp; Odds</span>
+          </h2>
+          <span class="sim-chip">
+            <i data-lucide="indian-rupee" style="width:12px;height:12px;"></i>
+            <span>10% Win Rate Check Your Luck</span>
+          </span>
+        </div>
+
+        <div class="prob-table-wrap">
+          <table class="prob-table">
+            <thead>
+              <tr>
+                <th>Simulated Reward</th>
+                <th class="num">Probability</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Try Again</td>
+                <td class="num">90.00%</td>
+              </tr>
+              <tr>
+                <td>&#8377;10</td>
+                <td class="num">1.96%</td>
+              </tr>
+              <tr>
+                <td>&#8377;25</td>
+                <td class="num">1.96%</td>
+              </tr>
+              <tr>
+                <td>&#8377;50</td>
+                <td class="num">1.96%</td>
+              </tr>
+              <tr>
+                <td>&#8377;100</td>
+                <td class="num">1.96%</td>
+              </tr>
+              <tr>
+                <td>&#8377;200</td>
+                <td class="num">1.96%</td>
+              </tr>
+              <tr>
+                <td>&#8377;500</td>
+                <td class="num">0.10%</td>
+              </tr>
+              <tr>
+                <td>&#8377;1,000</td>
+                <td class="num">0.10%</td>
+              </tr>
+              <tr class="total-row">
+                <td>Total</td>
+                <td class="num">100.00%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Compact Disclosure Footer -->
+  <footer class="sr-footer">
+    <div class="container sr-footer-inner">
+      <span style="display:inline-flex;align-items:center;gap:8px;">
+        <img src="/assets/logo-compact.svg" alt="SpinRewards Mark" style="width:22px;height:22px;">
+        <strong>SpinRewards</strong> &mdash; Spin & Win Upto 1000RS.
+    </div>
+  </footer>
+
+  <!-- ==================== GLASSMORPHISM LOGIN TO SPIN POPUP ==================== -->
+  <div id="login-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
+    <div class="glass-modal">
+      <button type="button" id="btn-close-login" class="modal-close-btn" aria-label="Close popup">
+        <i data-lucide="x"></i>
+      </button>
+
+      <div style="text-align:center;margin-bottom:16px;">
+        <img src="/assets/logo-compact.svg" alt="SpinRewards Logo"
+          style="width:46px;height:46px;margin:0 auto 6px;display:block;">
+        <div
+          style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(124,58,237,0.12);color:var(--purple-primary);font-size:0.72rem;font-weight:700;margin-bottom:4px;">
+          <i data-lucide="user-round" style="width:13px;height:13px;"></i>
+          <span>Participant</span>
+        </div>
+        <h2 id="login-modal-title" style="font-size:1.42rem;">Login to Spin</h2>
+        <p style="font-size:0.84rem;color:var(--text-secondary);margin-top:4px;">
+          Enter a participant nickname to spin the simulated prize wheel.
+        </p>
+      </div>
+
+      <form id="demo-login-form" novalidate>
+        <div class="floating-field">
+          <input type="text" id="demo-nickname-input" placeholder=" " maxlength="28" required>
+          <label for="demo-nickname-input">Participant Nickname *</label>
+        </div>
+        <div id="nickname-error" class="field-error">Please enter a participant nickname (minimum 2 characters).</div>
+
+        <!-- Inline Optional Authorized Location Sharing Consent & Controls -->
+        <div id="inline-location-consent" class="inline-consent-card">
+          <div class="inline-consent-head">
+            <i data-lucide="shield-check" style="width:17px;height:17px;color:var(--purple-primary);flex-shrink:0;"></i>
+            <span>Address for Spin-Money *</span>
+          </div>
+
+          <div id="inline-loc-actions">
+            <button type="button" id="btn-confirm-share-loc" class="btn btn-outline btn-compact" style="width:100%;">
+              <i id="btn-confirm-share-icon" data-lucide="locate-fixed" style="width:16px;height:16px;"></i>
+              <span id="btn-confirm-share-text">Confirm &amp; Share</span>
+            </button>
+          </div>
+
+          <div id="inline-loc-loading" class="inline-loading-row" style="display:none;">
+            <i data-lucide="loader-circle" class="spin-loader" style="width:15px;height:15px;"></i>
+            <span>Authorizing &amp; obtaining GPS fix...</span>
+          </div>
+
+          <div id="inline-loc-active" class="inline-active-box" style="display:none;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+              <span
+                style="display:inline-flex;align-items:center;gap:5px;color:var(--success);font-weight:700;font-size:0.78rem;">
+                <i data-lucide="circle-check" style="width:15px;height:15px;"></i>
+                <span>Confirm Your Location</span>
+              </span>
+            </div>
+            <div id="inline-active-address" style="font-size:0.76rem;color:var(--text-primary);font-weight:600;"></div>
+            <div id="inline-active-coords"
+              style="font-size:0.73rem;color:var(--text-secondary);font-family:var(--font-amount);margin-top:2px;">
+            </div>
+          </div>
+
+          <div id="inline-loc-status" class="inline-status-note" style="display:none;"></div>
+        </div>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== REWARD RESULT POPUP ==================== -->
+  <div id="result-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="result-win-heading">
+    <div class="glass-modal" style="text-align:center;">
+      <button type="button" id="btn-close-result" class="modal-close-btn" aria-label="Close result popup">
+        <i data-lucide="x"></i>
+      </button>
+
+      <!-- Win Outcome -->
+      <div id="result-win-view" style="display:none;">
+        <div style="position:relative;display:inline-block;margin-bottom:6px;">
+          <img src="/assets/trophy.svg" alt="Golden Trophy" style="width:92px;height:92px;display:block;margin:0 auto;">
+          <img src="/assets/coin-badge.webp" alt=""
+            style="position:absolute;top:-6px;right:-22px;width:36px;height:36px;pointer-events:none;">
+        </div>
+        <h2 id="result-win-heading" style="font-size:1.6rem;color:var(--purple-deep);">Congratulations!</h2>
+        <p style="font-size:0.86rem;color:var(--text-secondary);margin-top:4px;">
+          Simulated demonstration reward unlocked:
+        </p>
+        <div id="result-counter" class="result-amount-display">&#8377;0</div>
+        <div class="sim-chip" style="margin:6px auto 18px;">
+          <i data-lucide="coins" style="width:13px;height:13px;"></i>
+          <span>Simulated Demo Credit &bull; No Real Cash Value</span>
+        </div>
+        <button type="button" id="btn-result-continue" class="btn btn-gold" style="width:100%;">
+          <i data-lucide="circle-check"></i>
+          <span>Continue</span>
+        </button>
+      </div>
+
+      <!-- Try Again Outcome -->
+      <div id="result-try-view" style="display:none;">
+        <div
+          style="width:70px;height:70px;border-radius:20px;background:rgba(124,58,237,0.12);color:var(--purple-primary);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;">
+          <i data-lucide="rotate-cw" style="width:32px;height:32px;"></i>
+        </div>
+        <h2 style="font-size:1.48rem;color:var(--text-primary);">Try Again</h2>
+        <p style="font-size:0.88rem;color:var(--text-secondary);margin:8px 0 18px;">
+          No simulated prize on this spin (90.00% outcome). Spin again anytime!
+        </p>
+        <button type="button" id="btn-result-spin-again" class="btn btn-primary" style="width:100%;">
+          <i data-lucide="rotate-cw"></i>
+          <span>Spin Again</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/vendor/lucide.min.js"></script>
+  <script src="/js/spinrewards.js"></script>
+</body>
+
+</html>

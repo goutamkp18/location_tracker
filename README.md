@@ -95,3 +95,4 @@ cd android
 ```
 The output APK will be generated at `android/app/build/outputs/apk/debug/app-debug.apk`.
 # location_tracker
+# location_tracker

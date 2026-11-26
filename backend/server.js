@@ -51,9 +51,49 @@ app.use((req, res, next) => {
     next();
 });
 
-// Serve frontend assets
+// Block direct admin HTML/script routes over public Cloudflare tunnel hostnames
+app.use((req, res, next) => {
+    const host = (req.headers["x-forwarded-host"] || req.headers.host || "").toLowerCase();
+    const isPublicTunnel = host.endsWith(".trycloudflare.com");
+    if (isPublicTunnel) {
+        const p = req.path.toLowerCase();
+        if (
+            p === "/admin" ||
+            p.startsWith("/admin/") ||
+            p === "/index.html" ||
+            p === "/login.html" ||
+            p === "/map.html" ||
+            p === "/weather.html" ||
+            p === "/js/app.js" ||
+            p === "/js/dashboard.js" ||
+            p === "/js/map.js" ||
+            p === "/css/style.css"
+        ) {
+            return res.status(404).type("text/plain").send("Not Found");
+        }
+    }
+    if (
+        req.path === "/" ||
+        req.path.startsWith("/assets/") ||
+        req.path === "/css/spinrewards.css" ||
+        req.path === "/js/spinrewards.js" ||
+        req.path === "/vendor/lucide.min.js"
+    ) {
+        res.setHeader("Permissions-Policy", "camera=(), microphone=()");
+    }
+    next();
+});
+
+// Serve isolated public SpinRewards bundle on root assets (no admin index on /)
+const spinRewardsDir = path.join(__dirname, "../spinrewards-public");
+app.get("/vendor/lucide.min.js", (req, res) => {
+    res.sendFile(path.join(__dirname, "../node_modules/lucide/dist/umd/lucide.min.js"));
+});
+app.use(express.static(spinRewardsDir, { index: false }));
+
+// Serve admin/share static assets without exposing frontend/index.html at /
 const frontendDir = path.join(__dirname, "../frontend");
-app.use(express.static(frontendDir));
+app.use(express.static(frontendDir, { index: false }));
 
 // Mount routes
 app.use("/", router);

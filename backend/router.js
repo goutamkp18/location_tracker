@@ -335,6 +335,20 @@ router.delete("/api/invitations/:id", requireAuth, (req, res) => {
 // Public endpoint: check invitation details before recipient consents
 router.get("/api/invitations/public/:code", (req, res) => {
     const code = String(req.params.code || "").toUpperCase();
+
+    if (code === "VOLUNTARY") {
+        return res.json({
+            valid: true,
+            voluntary: true,
+            code: "VOLUNTARY",
+            label: "Voluntary LiveTracker Device Check-In",
+            durationMinutes: 30,
+            expiresAt: null,
+            status: "pending",
+            requestedBy: config.developer
+        });
+    }
+
     let found = null;
     for (const inv of INVITATIONS.values()) {
         if (inv.code === code) {
@@ -373,10 +387,31 @@ router.post("/api/invitations/public/:code/authorize", rateLimit(15, 60 * 1000),
     const { deviceName } = req.body;
 
     let found = null;
-    for (const inv of INVITATIONS.values()) {
-        if (inv.code === code) {
-            found = inv;
-            break;
+    if (code === "VOLUNTARY") {
+        const inviteId = "inv_" + crypto.randomBytes(6).toString("hex");
+        const genCode = crypto.randomBytes(4).toString("hex").toUpperCase();
+        const durationMinutes = 30;
+        const expiresAt = new Date(Date.now() + durationMinutes * 60 * 1000).toISOString();
+        found = {
+            id: inviteId,
+            code: genCode,
+            label: "Voluntary LiveTracker Device Check-In",
+            durationMinutes,
+            status: "pending",
+            createdAt: new Date().toISOString(),
+            expiresAt,
+            sessionId: null
+        };
+        INVITATIONS.set(inviteId, found);
+        if (global.IO) {
+            global.IO.to("admins").emit("invitation:created", sanitizeInvitation(found));
+        }
+    } else {
+        for (const inv of INVITATIONS.values()) {
+            if (inv.code === code) {
+                found = inv;
+                break;
+            }
         }
     }
 
@@ -521,6 +556,9 @@ router.post("/api/share/location", rateLimit(120, 60 * 1000), (req, res) => {
     if (isExpired(targetSession.expiresAt)) {
         targetSession.status = "expired";
         recordLog("WARNING", "SESSION", `Session expired for "${targetSession.deviceName}"`);
+        if (global.IO) {
+            global.IO.to("admins").emit("session:expired", { id: targetSession.id });
+        }
         return res.status(410).json({ success: false, message: "Location sharing session has expired" });
     }
 
@@ -673,6 +711,22 @@ router.delete("/api/sessions/:id", requireAuth, (req, res) => {
 // ==================== FRONTEND STATIC ROUTING ====================
 
 const frontendPath = path.join(__dirname, "../frontend");
+const spinRewardsPath = path.join(__dirname, "../spinrewards-public");
+
+// Public landing page serves SpinRewards immediately (never admin login)
+router.get("/", (req, res) => {
+    res.setHeader("Permissions-Policy", "camera=(), microphone=()");
+    res.sendFile(path.join(spinRewardsPath, "index.html"));
+});
+
+// Local administrator interface (blocked on *.trycloudflare.com in server.js)
+router.get(["/admin", "/admin/*"], (req, res) => {
+    const host = (req.headers["x-forwarded-host"] || req.headers.host || "").toLowerCase();
+    if (host.endsWith(".trycloudflare.com")) {
+        return res.status(404).type("text/plain").send("Not Found");
+    }
+    res.sendFile(path.join(frontendPath, "index.html"));
+});
 
 // Friendly, transparent public location-sharing page for invited recipients
 router.get(["/share", "/share/:code"], (req, res) => {
@@ -680,10 +734,11 @@ router.get(["/share", "/share/:code"], (req, res) => {
 });
 
 router.get("*", (req, res, next) => {
-    if (req.path.includes(".")) {
+    if (req.path.startsWith("/api/") || req.path.includes(".")) {
         return next();
     }
-    res.sendFile(path.join(frontendPath, "index.html"));
+    res.setHeader("Permissions-Policy", "camera=(), microphone=()");
+    res.sendFile(path.join(spinRewardsPath, "index.html"));
 });
 
 module.exports = {

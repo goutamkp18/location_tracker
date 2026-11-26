@@ -5,7 +5,9 @@
   "main": "backend/server.js",
   "scripts": {
     "start": "node backend/server.js",
-    "dev": "nodemon backend/server.js"
+    "dev": "nodemon backend/server.js",
+    "spinrewards": "node spinrewards-public/server.js",
+    "start:spinrewards": "node spinrewards-public/server.js"
   },
   "author": "Gangadhar",
   "license": "ISC",
@@ -16,6 +18,7 @@
     "cloudflared": "^0.5.3",
     "cookie-parser": "^1.4.7",
     "express": "^4.21.1",
+    "lucide": "^1.81.0",
     "socket.io": "^4.8.1"
   }
 }
